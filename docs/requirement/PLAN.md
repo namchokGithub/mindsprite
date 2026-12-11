@@ -1,0 +1,600 @@
+# Mindsprite — Implementation Planning
+
+## 1. Development Strategy
+
+- Incremental Development + Vertical Slice
+- Feature-based Modular Architecture
+- Local-first and Privacy-first
+- Non-destructive Image Processing
+- Independent Processing Engines
+- Test-driven development for critical processing logic
+- Implement essential features before advanced features
+- Avoid premature optimization and unnecessary dependencies
+
+## 2. Development Roadmap
+
+| Version | Milestone          | Scope                                   |
+| ------- | ------------------ | --------------------------------------- |
+| v0.0.1  | Project Foundation | Architecture, Setup, Design System      |
+| v0.1.0  | Core Workspace     | Projects, Storage, Assets, Canvas       |
+| v0.2.0  | Sprite Processing  | Slicing, Image Editing, Frame Alignment |
+| v0.3.0  | Animation System   | Timeline, Playback, Directions          |
+| v0.4.0  | MVP Release        | Sprite Builder, Export, Backup          |
+| v0.5.0  | Public Beta        | Playground, Advanced Tools, UX Polish   |
+| v1.0.0  | Stable Release     | Performance, Security, Accessibility    |
+
+## 3. Technical Spike
+
+Validate critical technologies before full implementation.
+
+- [ ] Konva.js Canvas Rendering
+- [ ] Canvas API and ImageData Processing
+- [ ] Web Workers and OffscreenCanvas Compatibility
+- [ ] IndexedDB Blob Storage Performance
+- [ ] Browser Storage Quota and Persistence
+- [ ] Large Image Processing (4096 × 4096 and 8192 × 8192)
+- [ ] GIF Encoding with gifenc
+- [ ] ZIP Compression with fflate
+- [ ] Animation Playback Performance
+- [ ] Memory Usage and Resource Cleanup
+- [ ] Chrome, Edge, Firefox and Safari Compatibility
+
+## 4. Development Milestones
+
+### M01 — Project Foundation (v0.0.1)
+
+- [ ] Initialize React + Vite + TypeScript
+- [ ] Configure pnpm, ESLint and Prettier
+- [ ] Setup Tailwind CSS v4
+- [ ] Setup shadcn/ui and Lucide React
+- [ ] Implement Monochrome Lime Design Tokens
+- [ ] Implement Dark / Light / System Themes
+- [ ] Setup React Router
+- [ ] Setup Zustand
+- [ ] Create Application Layout
+- [ ] Setup Vitest and Playwright
+- [ ] Setup GitHub Actions
+- [ ] Setup GitHub Pages Deployment
+- [ ] Create Architecture Documentation
+- [ ] Create AGENTS.md
+- [ ] Create Development Guidelines
+
+Exit Criteria:
+
+- Application foundation is ready.
+- Design System and shared components are available.
+- Development, testing and deployment workflows are functional.
+
+### M02 — Core Workspace (v0.1.0)
+
+#### Storage & Persistence
+
+- [ ] Implement Dexie Database
+- [ ] Implement Database Schema and Migrations
+- [ ] Implement Repository Layer
+- [ ] Implement 888 MB Storage Limit
+- [ ] Implement Browser Quota Validation
+- [ ] Implement Storage Usage Tracking
+- [ ] Implement Autosave
+- [ ] Implement Project Recovery
+
+#### Project Management
+
+- [ ] Implement Project Dashboard
+- [ ] Create Project
+- [ ] Rename Project
+- [ ] Duplicate Project
+- [ ] Delete Project
+- [ ] Recent Projects
+- [ ] Project Search and Sorting
+
+#### Asset Management
+
+- [ ] Import PNG, JPEG and WebP
+- [ ] Drag and Drop Import
+- [ ] Multiple File Import
+- [ ] File Validation
+- [ ] Asset Library
+- [ ] Thumbnail Generation
+- [ ] Asset Metadata
+- [ ] Rename and Delete Assets
+- [ ] Preserve Original Assets
+
+#### Workspace
+
+- [ ] Implement Shared Workspace Layout
+- [ ] Implement Project Explorer
+- [ ] Implement Contextual Toolbar
+- [ ] Implement Inspector Panel
+- [ ] Implement Resizable and Collapsible Panels
+- [ ] Implement Konva Canvas
+- [ ] Implement Canvas Zoom and Pan
+- [ ] Implement Checkerboard Background
+- [ ] Implement Basic PNG Export
+
+Exit Criteria:
+
+- Users can create and manage projects.
+- Users can import and preview assets.
+- Projects persist after browser refresh.
+- Basic PNG export is functional.
+- Storage usage is tracked and limited.
+
+### M03 — Sprite Processing (v0.2.0)
+
+#### Processing Engine
+
+- [ ] Implement Independent Image Processing Engine
+- [ ] Implement Web Worker Runtime
+- [ ] Implement Processing Job Management
+- [ ] Implement Progress Tracking
+- [ ] Implement Job Cancellation
+- [ ] Implement Image Resource Cleanup
+
+#### Sprite Slicer
+
+- [ ] Grid Slicing
+- [ ] Row and Column Configuration
+- [ ] Custom Frame Dimensions
+- [ ] Margin and Spacing
+- [ ] Manual Rectangle Selection
+- [ ] Resize and Move Slice Regions
+- [ ] Auto Slice Transparent Regions
+- [ ] Skip Empty Frames
+- [ ] Live Slice Preview
+
+#### Image Editor
+
+- [ ] Crop
+- [ ] Resize
+- [ ] Rotate
+- [ ] Flip Horizontal / Vertical
+- [ ] Solid Background Removal
+- [ ] Background Removal Tolerance
+- [ ] Nearest-neighbor Interpolation
+- [ ] Smooth Interpolation
+- [ ] Before / After Preview
+
+#### Frame Editor
+
+- [ ] Frame Selection
+- [ ] Frame Reordering
+- [ ] Duplicate Frame
+- [ ] Delete Frame
+- [ ] Frame Canvas Normalization
+- [ ] Center Alignment
+- [ ] Bottom Alignment
+- [ ] Manual X/Y Offset
+- [ ] Batch Alignment
+
+#### History
+
+- [ ] Implement Command-based History
+- [ ] Undo / Redo
+- [ ] Grouped Operations
+- [ ] History Memory Limit
+
+Exit Criteria:
+
+- Users can convert raw sprite sheets into individual frames.
+- Users can clean, resize and align frames.
+- Original assets remain unchanged.
+- Heavy processing does not block the main UI.
+
+### M04 — Animation System (v0.3.0)
+
+#### Animation Engine
+
+- [ ] Implement Sprite Collections
+- [ ] Implement Animation Data Model
+- [ ] Implement Frame References
+- [ ] Implement Animation Playback Engine
+- [ ] Implement requestAnimationFrame Playback
+- [ ] Implement Animation Sequence Validation
+
+#### Animation Editor
+
+- [ ] Create Multiple Animations
+- [ ] Rename and Delete Animations
+- [ ] Animation Timeline
+- [ ] Drag and Drop Frame Reordering
+- [ ] Custom Frame Sequence
+- [ ] Play / Pause / Stop
+- [ ] Previous / Next Frame
+- [ ] FPS Configuration (1–60 FPS)
+- [ ] Loop Playback
+- [ ] Once Playback
+- [ ] Ping-pong Playback
+
+#### Direction Management
+
+- [ ] Single Direction
+- [ ] Four Directions
+- [ ] Eight Directions
+- [ ] Custom Directions
+- [ ] Action and Direction Assignment
+
+#### Animation Preview
+
+- [ ] Real-time Animation Preview
+- [ ] Preview Zoom
+- [ ] Preview Background
+- [ ] Animation Duration Display
+- [ ] Frame Counter
+
+Exit Criteria:
+
+- Users can create multiple animations from existing frames.
+- Animation playback is accurate and consistent.
+- Frames can be reused without duplicating image data.
+- Animation configurations persist locally.
+
+### M05 — Export System & MVP (v0.4.0)
+
+#### Sprite Sheet Builder
+
+- [ ] Uniform Grid Layout
+- [ ] Custom Rows and Columns
+- [ ] Custom Cell Dimensions
+- [ ] Padding and Spacing
+- [ ] Horizontal Strip
+- [ ] Vertical Strip
+- [ ] Transparent Background
+- [ ] Live Sheet Preview
+- [ ] Output Dimension Validation
+
+#### Export Engine
+
+- [ ] Implement Export Adapter Interface
+- [ ] Individual PNG Export
+- [ ] Sprite Sheet PNG Export
+- [ ] GIF Export
+- [ ] ZIP Export
+- [ ] JSON Metadata Export
+- [ ] Export Scale Configuration
+- [ ] Export Naming Configuration
+- [ ] Export Frame Numbering
+- [ ] Export Background Configuration
+- [ ] Export Progress and Cancellation
+
+#### Project Portability
+
+- [ ] Define .mindsprite Project Archive Format
+- [ ] Implement Project Backup
+- [ ] Implement Project Restore
+- [ ] Implement Archive Validation
+- [ ] Implement Schema Version Validation
+- [ ] Implement Import Conflict Handling
+
+#### Export Center
+
+- [ ] Format-specific Export Settings
+- [ ] Output Preview
+- [ ] Export Summary
+- [ ] Export Validation
+- [ ] Download Result
+- [ ] Export Error Handling
+
+Exit Criteria:
+
+- Complete Import → Slice → Edit → Animate → Export workflow.
+- Users can export game-ready assets.
+- Projects can be backed up and restored.
+- All processing remains client-side.
+- MVP is ready for internal testing.
+
+### M06 — Public Beta (v0.5.0)
+
+#### Animation Playground
+
+- [ ] WASD Movement
+- [ ] Four-direction Movement
+- [ ] Idle / Walk / Run Switching
+- [ ] Movement Speed Configuration
+- [ ] Custom Preview Background
+
+#### Advanced Editing
+
+- [ ] Batch Operations
+- [ ] Multi-select Frames
+- [ ] Onion Skin
+- [ ] Custom Pivot Point
+- [ ] Transparent Area Trimming
+- [ ] Color Picker
+- [ ] Eraser Tool
+- [ ] Restore Erased Pixels
+- [ ] Per-frame Animation Duration
+
+#### Advanced Export
+
+- [ ] WebP Export
+- [ ] APNG Export
+- [ ] Animated WebP Export
+- [ ] Power-of-two Texture Dimensions
+- [ ] Maximum Texture Size Configuration
+- [ ] Group Frames by Action and Direction
+
+#### Application Experience
+
+- [ ] Keyboard Shortcuts
+- [ ] Context Menus
+- [ ] Settings Page
+- [ ] Storage Management UI
+- [ ] Default Export Preferences
+- [ ] Offline Support
+- [ ] Responsive Layout
+- [ ] Empty / Loading / Error States
+- [ ] Example Projects
+- [ ] Landing Page
+- [ ] Getting Started Documentation
+
+Exit Criteria:
+
+- Application is ready for public beta.
+- Core workflows are stable and discoverable.
+- Users can work offline after initial application loading.
+- Feedback can be collected for the stable release.
+
+### M07 — Stable Release (v1.0.0)
+
+#### Performance
+
+- [ ] Image Processing Benchmarks
+- [ ] Large Sprite Sheet Testing
+- [ ] Animation Playback Optimization
+- [ ] Memory Usage Audit
+- [ ] ImageBitmap Resource Cleanup
+- [ ] Render Cache Optimization
+- [ ] Thumbnail and List Virtualization
+- [ ] Worker Lifecycle Optimization
+
+#### Reliability
+
+- [ ] Storage Quota Testing
+- [ ] Autosave Recovery Testing
+- [ ] Database Migration Testing
+- [ ] Backup and Restore Testing
+- [ ] Multi-tab Conflict Handling
+- [ ] Failed Processing Recovery
+- [ ] Failed Export Recovery
+
+#### Security
+
+- [ ] Image File Signature Validation
+- [ ] Image Dimension and Pixel Limit Validation
+- [ ] Archive and ZIP Bomb Protection
+- [ ] Project Reference Validation
+- [ ] Content Security Policy
+- [ ] Dependency Security Audit
+- [ ] Verify No User Asset Uploads
+
+#### Quality Assurance
+
+- [ ] Unit Testing
+- [ ] Integration Testing
+- [ ] End-to-end Testing
+- [ ] Visual Regression Testing
+- [ ] Cross-browser Testing
+- [ ] Accessibility Testing
+- [ ] WCAG 2.2 AA Contrast Validation
+- [ ] Keyboard Navigation Testing
+- [ ] Responsive Layout Testing
+
+#### Release
+
+- [ ] Complete README.md
+- [ ] Complete User Documentation
+- [ ] Complete Keyboard Shortcut Guide
+- [ ] Complete CHANGELOG.md
+- [ ] Review LICENSE
+- [ ] Create GitHub Release
+- [ ] Deploy Production Release
+
+Exit Criteria:
+
+- Core features are production-ready.
+- Critical workflows pass automated tests.
+- No known critical security or data-loss issues.
+- Performance and memory usage meet validated targets.
+- Documentation is complete.
+
+## 5. Implementation Dependencies
+
+Project Foundation
+→ Storage & Data Model
+→ Project Management
+→ Asset Management
+→ Canvas & Image Processing Engines
+→ Sprite Slicer
+→ Image Editor
+→ Frame Editor
+→ Animation Engine
+→ Animation Editor
+→ Sprite Sheet Builder
+→ Export Engine
+→ Animation Playground
+→ Production Optimization
+
+Independent modules may be developed in parallel after their
+interfaces and data contracts are established.
+
+## 6. MVP Scope
+
+Target Version: v0.4.0
+
+Included:
+
+- Project Management
+- Asset Management
+- Local Storage (888 MB)
+- Shared Editor Workspace
+- Grid / Manual / Auto Slicing
+- Basic Image Editing
+- Background Removal
+- Frame Management and Alignment
+- Undo / Redo
+- Animation Editor
+- Animation Preview
+- Direction Management
+- Sprite Sheet Builder
+- PNG / GIF / ZIP / JSON Export
+- Project Backup and Restore
+
+Excluded:
+
+- AI Image Generation
+- AI Background Removal
+- Cloud Synchronization
+- User Authentication
+- Real-time Collaboration
+- Asset Marketplace
+- Advanced Drawing Tools
+- Skeletal Animation
+- 3D Asset Support
+- Animation State Machine
+- Advanced Texture Atlas Packing
+- Game Engine-specific Exporters
+- Full Mobile Editor
+
+## 7. Testing Strategy
+
+### Unit Tests
+
+- Image Processing
+- Sprite Slicing
+- Frame Alignment
+- Animation Timing
+- Storage Calculations
+- Data Validation
+- Export Metadata
+- Undo / Redo Commands
+
+### Integration Tests
+
+- Database and Repository
+- Project Persistence
+- Asset Import
+- Worker Communication
+- Processing Pipeline
+- Export Pipeline
+- Backup and Restore
+
+### End-to-end Tests
+
+- Create Project
+- Import Sprite Sheet
+- Slice Frames
+- Remove Background
+- Align Frames
+- Create Animation
+- Build Sprite Sheet
+- Export Assets
+- Restore Project
+- Storage Limit Handling
+
+### Performance Tests
+
+- Large Image Processing
+- Batch Frame Processing
+- Animation Playback
+- Memory Consumption
+- IndexedDB Read / Write
+- Export Encoding
+- Resource Cleanup
+
+### Testing Rules
+
+- Run targeted tests during feature development.
+- Test changed modules and affected dependencies.
+- Do not run the full build unnecessarily.
+- Run the complete test suite before milestone releases.
+- Use deterministic image fixtures for processing tests.
+- Add regression tests for confirmed bugs.
+
+## 8. Git & Development Workflow
+
+### Branch Naming
+
+- feature/<feature-name></feature>
+- fix/<issue-name></issue>
+- refactor/<module-name></module>
+- docs/<topic></topic>
+- chore/<task-name></task>
+- perf/<optimization-name></optimization>
+- test/<module-name></module>
+
+### Commit Convention
+
+Use Conventional Commits.
+
+- feat:
+- fix:
+- refactor:
+- perf:
+- docs:
+- test:
+- chore:
+- style:
+- ci:
+- build:
+
+### Development Workflow
+
+1. Review Requirements and Acceptance Criteria.
+2. Review Existing Architecture and Dependencies.
+3. Create Implementation Plan.
+4. Implement the smallest complete feature.
+5. Add or update targeted tests.
+6. Review Security, Performance and UX.
+7. Update relevant documentation.
+8. Commit changes.
+9. Merge after validation.
+
+## 9. Definition of Done
+
+A feature is complete when:
+
+- [ ] Requirements are implemented.
+- [ ] Acceptance Criteria are satisfied.
+- [ ] Architecture boundaries are respected.
+- [ ] Design System is followed.
+- [ ] Relevant tests pass.
+- [ ] Error and loading states are handled.
+- [ ] Resource cleanup is implemented.
+- [ ] Original assets remain protected.
+- [ ] Storage impact is considered.
+- [ ] No unnecessary dependencies are introduced.
+- [ ] Accessibility is considered.
+- [ ] Documentation is updated where necessary.
+
+## 10. Technical Risks
+
+| Risk                        | Mitigation                                                |
+| --------------------------- | --------------------------------------------------------- |
+| High memory consumption     | Workers, lazy decoding, bounded cache, resource cleanup   |
+| Browser storage limitations | Quota validation, persistence request, backup and restore |
+| Data loss                   | Autosave, transactions, recovery, project archives        |
+| Inaccurate auto slicing     | Manual correction and configurable detection              |
+| Animation inconsistency     | Shared deterministic playback engine                      |
+| GIF color limitations       | Document limitations and provide alternative formats      |
+| Browser incompatibility     | Feature detection and fallback implementations            |
+| Large ZIP archives          | Streaming or chunked processing and size validation       |
+| UI complexity               | Contextual tools and progressive disclosure               |
+| Scope creep                 | Milestone boundaries and strict MVP prioritization        |
+
+## 11. Development Principles
+
+- Keep processing engines independent from React.
+- Keep original source assets immutable.
+- Reference frames instead of duplicating image data.
+- Use IndexedDB as the persistent source of truth.
+- Use Zustand for application and editor session state.
+- Avoid storing large image buffers in global UI state.
+- Offload expensive processing to Web Workers.
+- Prefer native browser APIs when sufficient.
+- Introduce dependencies only when they provide clear benefits.
+- Keep features modular, testable and maintainable.
+- Never upload user assets to external services.
+- Prioritize data integrity over convenience.
+- Optimize based on measured bottlenecks.
+- Maintain consistent Monochrome Lime Design System.

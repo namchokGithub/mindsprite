@@ -1,0 +1,29 @@
+.vscode
+# Dependencies and package manager cache
+node_modules/
+.pnpm-store/
+
+# Vite and TypeScript output
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+
+# Test coverage and reports
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Tooling cache and logs
+.eslintcache
+*.log
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Operating system files
+.DS_Store
+Thumbs.db
