@@ -81,6 +81,14 @@ Konva and react-konva are the only dependencies added for Workspace. Schema v2 o
 - Schema v4 appends collections/animations; migration tests preserve seeded v3 records and usage. Do not edit historical schema declarations. Test fixture data is local to isolated databases/browser contexts.
 - Maximum-size animation performance and Firefox/Safari behavior remain unverified. Preview rendering uses the shared bounded worker cache; frame timing is deterministic, but decoding/rendering may drop visual frames on slower devices.
 
+## Export and archive verification (M05)
+
+- `pnpm test src/core/export/export.test.ts src/infrastructure/export/codec.test.ts src/infrastructure/export/worker-codec.test.ts src/core/archive/archive-codec.test.ts src/infrastructure/repositories/project-portability.test.ts` targets layout/scale/naming/metadata, GIF timing/alpha, encoder cancellation, bounded ZIP validation and atomic restore/accounting.
+- Build first, then run `pnpm test:e2e tests/e2e/export.spec.ts tests/e2e/workspace.spec.ts`. The export regression follows public import/slicing/animation controls, decodes downloaded PNG/GIF pixels, inspects ZIP/JSON and original archive source bytes, and restores a new project with remapped IDs while retaining the original. Workspace coverage keeps the existing original-size source PNG path protected.
+- Native PNG output is independent of zoom, pan, guides and display DPI. GIF binary alpha, 256-color palettes and centisecond delays differ from PNG RGBA output. Export previews cap display images at 1024 px; output limits and archive format are documented in Architecture.
+- gifenc 1.0.3 has a minimal local declaration for the public API used by its worker; fflate 0.8.4 provides its own types. Keep the locked dependency versions and avoid introducing a codec dependency for tests.
+- Schema v4 remains unchanged. Archive version 1 is a portable application format, not a serialized IndexedDB database. Test malformed/oversized inputs before testing restore writes. Never drop existing data to resolve an import conflict.
+
 ## CI and GitHub Pages handoff
 
 `.github/workflows/ci.yml` runs formatting, lint, type checks, unit tests, a production build, and Chromium behavior tests on pushes and pull requests. It can also be run manually or reused by the deploy workflow.

@@ -299,49 +299,49 @@ Exit Criteria:
 
 #### Sprite Sheet Builder
 
-- [ ] Uniform Grid Layout
-- [ ] Custom Rows and Columns
-- [ ] Custom Cell Dimensions
-- [ ] Padding and Spacing
-- [ ] Horizontal Strip
-- [ ] Vertical Strip
-- [ ] Transparent Background
-- [ ] Live Sheet Preview
-- [ ] Output Dimension Validation
+- [x] Uniform Grid Layout
+- [x] Custom Rows and Columns
+- [x] Custom Cell Dimensions
+- [x] Padding and Spacing
+- [x] Horizontal Strip
+- [x] Vertical Strip
+- [x] Transparent Background
+- [x] Live Sheet Preview
+- [x] Output Dimension Validation
 
 #### Export Engine
 
-- [ ] Implement Export Adapter Interface
-- [ ] Individual PNG Export
-- [ ] Sprite Sheet PNG Export
-- [ ] GIF Export
-- [ ] ZIP Export
-- [ ] JSON Metadata Export
-- [ ] Export Scale Configuration
-- [ ] Export Naming Configuration
-- [ ] Export Frame Numbering
-- [ ] Export Background Configuration
-- [ ] Export Progress and Cancellation
+- [x] Implement Export Adapter Interface
+- [x] Individual PNG Export
+- [x] Sprite Sheet PNG Export
+- [x] GIF Export
+- [x] ZIP Export
+- [x] JSON Metadata Export
+- [x] Export Scale Configuration
+- [x] Export Naming Configuration
+- [x] Export Frame Numbering
+- [x] Export Background Configuration
+- [x] Export Progress and Cancellation
 
 #### Project Portability
 
-- [ ] Define .mindsprite Project Archive Format
-- [ ] Implement Project Backup
-- [ ] Implement Project Restore
-- [ ] Implement Archive Validation
-- [ ] Implement Schema Version Validation
-- [ ] Implement Archive Size and ZIP Bomb Protection
-- [ ] Implement Project Reference Validation
-- [ ] Implement Import Conflict Handling
+- [x] Define .mindsprite Project Archive Format
+- [x] Implement Project Backup
+- [x] Implement Project Restore
+- [x] Implement Archive Validation
+- [x] Implement Schema Version Validation
+- [x] Implement Archive Size and ZIP Bomb Protection
+- [x] Implement Project Reference Validation
+- [x] Implement Import Conflict Handling
 
 #### Export Center
 
-- [ ] Format-specific Export Settings
-- [ ] Output Preview
-- [ ] Export Summary
-- [ ] Export Validation
-- [ ] Download Result
-- [ ] Export Error Handling
+- [x] Format-specific Export Settings
+- [x] Output Preview
+- [x] Export Summary
+- [x] Export Validation
+- [x] Download Result
+- [x] Export Error Handling
 
 Exit Criteria:
 

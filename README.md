@@ -4,15 +4,15 @@
 
 Mindsprite is a lightweight, privacy-first, browser-based sprite management toolkit designed for game developers, pixel artists, and digital creators.
 
-The planned workflow is to import sprite sheets, slice individual frames, refine and align them, organize animations, preview playback, and export game-ready assets directly from your browser.
+Import sprite sheets, slice individual frames, refine and align them, organize animations, preview playback, and export game-ready assets directly from your browser.
 
 ## Project Status
 
-The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project Management now supports project creation, renaming, duplication, confirmed deletion, search, sorting, recent projects, and default thumbnails. Projects now open in the shared Workspace at `#/projects/:projectId`, with asset management at `#/projects/:projectId/assets`; the Asset Library supports static PNG/JPEG/WebP import, drag/drop, thumbnails, original previews, metadata, rename, duplicate, and confirmed deletion. Workspace provides a Konva preview canvas, zoom/pan, Explorer/Inspector panels, persisted panel layout, and source-size PNG export. M03 adds slicing, image editing, frame alignment and session undo/redo. M04 adds sprite collections, animation timelines, playback and direction management. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
+The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project Management now supports project creation, renaming, duplication, confirmed deletion, search, sorting, recent projects, and default thumbnails. Projects now open in the shared Workspace at `#/projects/:projectId`, with asset management at `#/projects/:projectId/assets`; the Asset Library supports static PNG/JPEG/WebP import, drag/drop, thumbnails, original previews, metadata, rename, duplicate, and confirmed deletion. Workspace provides a Konva preview canvas, zoom/pan, Explorer/Inspector panels, persisted panel layout, and source-size PNG export. M03 adds slicing, image editing, frame alignment and session undo/redo. M04 adds sprite collections, animation timelines, playback and direction management. M05 adds the Export Center, uniform sprite sheets, PNG/GIF/ZIP/JSON output and project backup/restore. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
 
-The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine → Organize → Animate → Export workflow. The list below describes the complete MVP scope; project/asset management, storage, Workspace preview, and basic PNG export are implemented, while sprite sheet generation, advanced export and project backup remain planned.
+The **v0.4.0 roadmap scope** now covers the complete Import → Slice → Refine → Organize → Animate → Export workflow locally. The feature list below describes the MVP implementation for internal testing; large-workload, cross-browser and release verification remain separate work.
 
-## Planned MVP Features
+## MVP Features
 
 - Project creation, asset management, and autosave
 - PNG, JPEG, and WebP image import
@@ -31,7 +31,7 @@ Offline support and advanced editing tools are planned for public beta after the
 
 Open a project, choose **Manage assets**, then use **Choose images** or drop files into its Asset Library. Multiple files are checked and saved individually; a failed image does not roll back successful imports. Import accepts static PNG/JPEG/WebP up to 50 MB per file and 8192 × 8192 pixels. Original bytes are preserved; thumbnails are temporary previews.
 
-Clipboard paste, animated formats, duplicate-image detection, asset folders/tags, and bulk selection/actions are not implemented. Advanced export and project backup/restore remain planned.
+Clipboard paste, animated formats, duplicate-image detection, asset folders/tags, and bulk selection/actions are not implemented.
 
 ## Workspace
 
@@ -47,11 +47,21 @@ After creating frames, choose **Animation** (shortcut **5**). Create a collectio
 
 The timeline reuses frame references: append any collection frame repeatedly, remove entries, or reorder using drag handles (Space, arrow keys, Space with a keyboard). Play/Pause/Stop and Previous/Next control the preview; the shared zoom, pan and background tools affect only the view. Playback pauses when leaving Animation mode or hiding the tab. Animation settings and sequences persist locally; playhead and viewport are session state.
 
-Deleting a collection deletes its animations but keeps source frames. Deleting source frames or removing collection membership removes their sequence entries; frame undo does not restore those entries. Changing the direction set assigns unavailable directions to the first remaining direction. Empty sequences are saved as editable drafts. Individual frame durations and animation export remain planned for later milestones.
+Deleting a collection deletes its animations but keeps source frames. Deleting source frames or removing collection membership removes their sequence entries; frame undo does not restore those entries. Changing the direction set assigns unavailable directions to the first remaining direction. Empty sequences are saved as editable drafts. Individual frame durations remain planned for a later milestone.
+
+## Export and Project Backup
+
+Choose **Export Center** in a Workspace (Ctrl/Cmd+Shift+E outside text fields), or open `#/projects/:projectId/export`. Select all project frames, the Workspace selection, or a saved animation. Configure the grid/strip layout, cell dimensions, padding, spacing, scale, filename and background. Zero rows, columns or cell dimensions mean automatic sizing. Frames are centered in cells; cells must fit the rendered frame.
+
+Choose **Generate export**, review the result, then **Download result**. Individual PNG exports the first selected frame; ZIP exports every sequence entry as a numbered PNG plus `metadata.json`. Sheet PNG and JSON use matching layout coordinates. GIF uses the saved animation FPS and Loop/Once/Ping-pong mode, with 256 colors, binary alpha and centisecond timing. PNG outputs preserve alpha when Transparent is selected. Preview images are limited to 1024 px on the longest side; this does not reduce exported dimensions. Export settings are session-only.
+
+Use **Backup project** in Export Center to download a versioned `.mindsprite` archive. On **Projects**, choose **Restore project**, inspect the validated summary, then **Restore as new project**. Restore remaps IDs and retains existing projects. Backups include saved original sources, frames/edits, collections, animations and panel layout; recovery drafts, unsaved form changes and undo history are excluded.
+
+Current operation safety limits are separate from the 888 MB persistent storage budget: image outputs are limited to 8192 px per side, export work to 128 million pixels, encoded exports to 128 MB, and archives to 256 MB compressed/expanded with an 8 MB manifest. These bounds are validation safeguards, not measured performance guarantees. See [Architecture](docs/architecture/README.md) for the export and archive contracts.
 
 ## Privacy First
 
-Mindsprite is designed to process images, store project data, and generate exports entirely on your device. Original source assets remain unchanged. The planned application requires no backend, cloud storage, or user registration and does not upload user assets or project data to external services.
+Mindsprite is designed to process images, store project data, and generate exports entirely on your device. Original source assets remain unchanged. The application requires no backend, cloud storage, or user registration and does not upload user assets or project data to external services.
 
 ## Tech Stack
 
@@ -63,7 +73,7 @@ Mindsprite is designed to process images, store project data, and generate expor
 - **Testing and tooling:** Vitest, Playwright, ESLint, Prettier, and pnpm
 - **Hosting and CI/CD:** GitHub Pages and GitHub Actions
 
-The React application, routing, UI foundation, Zustand theme state, and development/test tools are installed. IndexedDB/Dexie, Konva/React Konva preview, and native source PNG export are installed. Image editing engines, workers, and advanced export libraries remain planned for later milestones. Inter and JetBrains Mono fonts are bundled locally. Hosting serves the static application; future asset processing and project storage will remain in the user's browser.
+The React application, routing, UI foundation, Zustand theme state, and development/test tools are installed. IndexedDB/Dexie, Konva/React Konva preview, and native source PNG export are installed. Image editing kernels, pixel/export/archive workers, gifenc 1.0.3 and fflate 0.8.4 are installed. Inter and JetBrains Mono fonts are bundled locally. Hosting serves the static application; asset processing and project storage remain in the user's browser.
 
 ## Development
 

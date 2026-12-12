@@ -1,0 +1,602 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router';
+import { ArrowLeft, Archive, Download, RefreshCw } from 'lucide-react';
+import type { ProjectSnapshot } from '@/core/archive/project-archive';
+import { exportBasename } from '@/core/export/naming';
+import {
+  DEFAULT_EXPORT_SETTINGS,
+  type ExportFormat,
+  type ExportSettings,
+} from '@/core/export/export-settings';
+import { storageDatabase } from '@/features/storage/storage';
+import { useProjectQuery } from '@/features/projects/use-project-query';
+import { useExportTask } from '@/features/export/use-export-task';
+import { snapshotProject } from '@/infrastructure/repositories/project-portability';
+import { downloadBlob } from '@/infrastructure/browser/download';
+import {
+  describeExport,
+  exportFrames,
+  renderSheetPreview,
+} from '@/infrastructure/export/export-frames';
+import { Button } from '@/shared/components/ui/button';
+import { Input } from '@/shared/components/ui/input';
+
+const formats: { id: ExportFormat; label: string }[] = [
+  { id: 'sheet', label: 'Sprite sheet PNG' },
+  { id: 'png', label: 'Individual PNG (first frame)' },
+  { id: 'gif', label: 'Animated GIF' },
+  { id: 'zip', label: 'ZIP of PNG frames + JSON' },
+  { id: 'json', label: 'JSON metadata' },
+];
+const selectClass = 'h-9 w-full rounded-md border bg-background px-3 text-sm';
+type ExportParams = Parameters<typeof exportFrames>[0];
+
+export function ExportPage() {
+  const { projectId = '' } = useParams();
+  const query = useCallback(
+    () => snapshotProject(storageDatabase, projectId),
+    [projectId],
+  );
+  const { state, retry } = useProjectQuery(query);
+  return (
+    <div className="page-container">
+      <Button asChild variant="ghost" size="sm" className="mb-5">
+        <Link to={`/projects/${projectId}`}>
+          <ArrowLeft />
+          Back to workspace
+        </Link>
+      </Button>
+      {state.status === 'loading' ? (
+        <p role="status">Loading export data…</p>
+      ) : state.status === 'error' ? (
+        <div role="alert">
+          <p className="mb-3">
+            Project data could not be loaded. The project may have been deleted
+            or browser storage may be unavailable.
+          </p>
+          <Button onClick={retry}>Retry export data</Button>
+        </div>
+      ) : (
+        <ExportContent key={projectId} snapshot={state.data} />
+      )}
+    </div>
+  );
+}
+
+function ExportPreview({ params }: { params: ExportParams }) {
+  const [attempt, setAttempt] = useState(0);
+  const [preview, setPreview] = useState<{
+    params: ExportParams;
+    url?: string;
+    error?: string;
+  }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    let url: string | undefined;
+    const timer = setTimeout(() => {
+      void renderSheetPreview(params, { signal: controller.signal })
+        .then((blob) => {
+          if (controller.signal.aborted) return;
+          url = URL.createObjectURL(blob);
+          setPreview({ params, url });
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted)
+            setPreview({
+              params,
+              error:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not render preview.',
+            });
+        });
+    }, 180);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [params, attempt]);
+  const current = preview?.params === params ? preview : undefined;
+  return (
+    <div className="workspace-checkerboard flex min-h-72 items-center justify-center overflow-auto rounded-md border p-6">
+      {current?.error ? (
+        <p role="alert" className="max-w-md text-sm text-muted-foreground">
+          {current.error}
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
+            Retry preview
+          </Button>
+        </p>
+      ) : current?.url ? (
+        <img
+          src={current.url}
+          alt="Export output preview"
+          className="h-72 w-full object-contain [image-rendering:pixelated]"
+        />
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          Preparing output preview…
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ExportResult({ blob, filename }: { blob: Blob; filename: string }) {
+  const [resource, setResource] = useState<{ blob: Blob; url: string }>();
+  const [text, setText] = useState('');
+  useEffect(() => {
+    let active = true;
+    let created: string | undefined;
+    void Promise.resolve().then(() => {
+      if (active) {
+        created = URL.createObjectURL(blob);
+        setResource({ blob, url: created });
+      }
+    });
+    if (blob.type === 'application/json')
+      void blob
+        .slice(0, 16000)
+        .text()
+        .then((value) => {
+          if (active) setText(value);
+        });
+    return () => {
+      active = false;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [blob]);
+  const url = resource?.blob === blob ? resource.url : '';
+  if (!url)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Preparing download…
+      </p>
+    );
+  return (
+    <section
+      className="space-y-3 rounded-md border bg-surface p-4"
+      aria-label="Export result"
+    >
+      <h2 className="text-sm font-medium">Ready to download</h2>
+      <p className="font-mono text-xs break-all text-muted-foreground">
+        {filename} · {(blob.size / 1024).toFixed(1)} KB
+      </p>
+      {blob.type === 'image/gif' && (
+        <img
+          src={url}
+          alt="Encoded GIF preview"
+          className="max-h-64 max-w-full [image-rendering:pixelated]"
+        />
+      )}
+      {text && (
+        <pre className="max-h-56 overflow-auto rounded border p-3 text-xs">
+          {text}
+        </pre>
+      )}
+      {text && blob.size > 16000 && (
+        <p className="text-xs text-muted-foreground">
+          Showing the first 16 KB. The download contains the complete JSON.
+        </p>
+      )}
+      <Button asChild>
+        <a href={url} download={filename}>
+          <Download />
+          Download result
+        </a>
+      </Button>
+    </section>
+  );
+}
+
+function selectedFromState(value: unknown): string[] {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('frameIds' in value) ||
+    !Array.isArray(value.frameIds)
+  )
+    return [];
+  return value.frameIds.filter((id): id is string => typeof id === 'string');
+}
+function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
+  const location = useLocation();
+  const initialIds = useMemo(
+    () => selectedFromState(location.state),
+    [location.state],
+  );
+  const [scope, setScope] = useState(initialIds.length ? 'selected' : 'all');
+  const [settings, setSettings] = useState<ExportSettings>(() => ({
+    ...DEFAULT_EXPORT_SETTINGS,
+    name: snapshot.project.name.slice(0, 120),
+  }));
+  const [result, setResult] = useState<{
+    params: ExportParams;
+    blob: Blob;
+    filename: string;
+    id: string;
+  }>();
+  const task = useExportTask();
+  const animation = scope.startsWith('animation:')
+    ? snapshot.animations.find((a) => a.id === scope.slice(10))
+    : undefined;
+  const frames = useMemo(() => {
+    if (animation) {
+      const byId = new Map(snapshot.frames.map((frame) => [frame.id, frame]));
+      return animation.frameIds.flatMap((id) => {
+        const frame = byId.get(id);
+        return frame ? [frame] : [];
+      });
+    }
+    if (scope.startsWith('animation:')) return [];
+    if (scope === 'selected')
+      return snapshot.frames.filter((frame) => initialIds.includes(frame.id));
+    return snapshot.frames;
+  }, [animation, snapshot.frames, scope, initialIds]);
+  const params = useMemo<ExportParams>(
+    () => ({ frames, assets: snapshot.assets, animation, settings }),
+    [frames, snapshot.assets, animation, settings],
+  );
+  const sheet = settings.format === 'sheet' || settings.format === 'json';
+  let validation = '';
+  let dimensions = '';
+  let outputFiles = 0;
+  let outputFrames = 0;
+  try {
+    if (scope.startsWith('animation:') && !animation)
+      throw new Error(
+        'The selected animation is no longer available. Choose another frame source.',
+      );
+    if (!frames.length)
+      throw new Error(
+        'Create or select frames before exporting. Project backup is still available.',
+      );
+    if (settings.format === 'gif' && !animation)
+      throw new Error(
+        'Choose an animation to export GIF timing and playback mode.',
+      );
+    if (animation && frames.length !== animation.frameIds.length)
+      throw new Error(
+        'This animation references missing frames. Reload the project.',
+      );
+    const summary = describeExport(params);
+    dimensions =
+      settings.format === 'zip'
+        ? `Up to ${summary.width} × ${summary.height} px per PNG`
+        : `${summary.width} × ${summary.height} px`;
+    outputFiles = summary.files;
+    outputFrames = summary.frameCount;
+  } catch (error) {
+    validation =
+      error instanceof Error ? error.message : 'Invalid export settings.';
+  }
+  const patch = (next: Partial<ExportSettings>) =>
+    setSettings((current) => ({ ...current, ...next }));
+  const number = (
+    field:
+      | 'columns'
+      | 'rows'
+      | 'cellWidth'
+      | 'cellHeight'
+      | 'padding'
+      | 'spacing'
+      | 'startNumber'
+      | 'digits'
+      | 'scale',
+    label: string,
+    min = 0,
+    max = 8192,
+    step = 1,
+  ) => (
+    <label className="block space-y-1 text-xs">
+      {label}
+      <Input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={settings[field]}
+        onChange={(e) => patch({ [field]: Number(e.target.value) })}
+      />
+    </label>
+  );
+  const generate = async () => {
+    if (validation) return;
+    const artifact = await task.run((options) => exportFrames(params, options));
+    if (artifact) setResult({ params, ...artifact, id: crypto.randomUUID() });
+  };
+  const backup = async () => {
+    await task.run(async (options) => {
+      const { createProjectArchive } =
+        await import('@/infrastructure/archive/project-archive');
+      const blob = await createProjectArchive(snapshot, options);
+      options.signal.throwIfAborted();
+      downloadBlob(blob, `${exportBasename(snapshot.project.name)}.mindsprite`);
+    });
+  };
+  return (
+    <>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="page-heading mb-0">
+          <h1>Export Center</h1>
+          <p className="break-words">
+            {snapshot.project.name} · Game-ready files, kept on your device.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          disabled={task.pending}
+          onClick={() => void backup()}
+        >
+          <Archive />
+          Backup project
+        </Button>
+      </div>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+        <fieldset
+          disabled={task.pending}
+          className="min-w-0 space-y-5 rounded-lg border bg-surface p-4"
+        >
+          <legend className="px-1 text-sm font-medium">Export settings</legend>
+          <label className="block space-y-1 text-xs">
+            Format
+            <select
+              aria-label="Export format"
+              className={selectClass}
+              value={settings.format}
+              onChange={(e) => {
+                const format = formats.find((f) => f.id === e.target.value)?.id;
+                if (format) {
+                  patch({ format });
+                  if (format === 'gif' && !animation && snapshot.animations[0])
+                    setScope(`animation:${snapshot.animations[0].id}`);
+                }
+              }}
+            >
+              {formats.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block space-y-1 text-xs">
+            Frames
+            <select
+              aria-label="Export frames"
+              className={selectClass}
+              value={scope}
+              onChange={(e) => setScope(e.target.value)}
+            >
+              {scope.startsWith('animation:') && !animation && (
+                <option value={scope} disabled>
+                  Animation unavailable
+                </option>
+              )}
+              <option value="all">All project frames</option>
+              {initialIds.length > 0 && (
+                <option value="selected">Workspace selection</option>
+              )}
+              {snapshot.animations.map((a) => (
+                <option key={a.id} value={`animation:${a.id}`}>
+                  {a.name} · {a.action} / {a.direction}
+                </option>
+              ))}
+            </select>
+          </label>
+          {settings.format === 'png' && (
+            <p className="text-xs text-muted-foreground">
+              Exports the first frame in the selection. Choose ZIP for all
+              frames.
+            </p>
+          )}
+          {sheet && (
+            <div className="space-y-3 border-t pt-4">
+              <h2 className="text-sm font-medium">Sheet layout</h2>
+              <label className="block space-y-1 text-xs">
+                Layout
+                <select
+                  aria-label="Sheet layout"
+                  className={selectClass}
+                  value={settings.layout}
+                  onChange={(e) => {
+                    const layout = e.target.value;
+                    if (
+                      layout === 'grid' ||
+                      layout === 'horizontal' ||
+                      layout === 'vertical'
+                    )
+                      patch({ layout });
+                  }}
+                >
+                  <option value="grid">Uniform grid</option>
+                  <option value="horizontal">Horizontal strip</option>
+                  <option value="vertical">Vertical strip</option>
+                </select>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                {settings.layout === 'grid' && (
+                  <>
+                    {number('columns', 'Columns (0 = auto)')}
+                    {number('rows', 'Rows (0 = auto)')}
+                  </>
+                )}
+                {number('cellWidth', 'Cell width (0 = auto)')}
+                {number('cellHeight', 'Cell height (0 = auto)')}
+                {number('padding', 'Outer padding')}
+                {number('spacing', 'Cell spacing')}
+              </div>
+            </div>
+          )}
+          <div className="space-y-3 border-t pt-4">
+            <h2 className="text-sm font-medium">Output</h2>
+            <label className="block space-y-1 text-xs">
+              File name
+              <Input
+                required
+                maxLength={120}
+                value={settings.name}
+                onChange={(e) => patch({ name: e.target.value })}
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              {number('scale', 'Scale', 0.125, 8, 0.125)}
+              {(settings.format === 'zip' || settings.format === 'png') && (
+                <>
+                  {number('startNumber', 'Start number', 0, 999999)}
+                  {number('digits', 'Number digits', 1, 8)}
+                </>
+              )}
+            </div>
+            <label className="block space-y-1 text-xs">
+              Background
+              <select
+                aria-label="Export background"
+                className={selectClass}
+                value={settings.background === null ? 'transparent' : 'solid'}
+                onChange={(e) =>
+                  patch({
+                    background:
+                      e.target.value === 'transparent' ? null : '#ffffff',
+                  })
+                }
+              >
+                <option value="transparent">Transparent</option>
+                <option value="solid">Solid color</option>
+              </select>
+            </label>
+            {settings.background !== null && (
+              <label className="flex items-center gap-3 text-xs">
+                Background color
+                <input
+                  type="color"
+                  value={settings.background}
+                  onChange={(e) => patch({ background: e.target.value })}
+                  className="h-8 w-14 rounded border"
+                />
+              </label>
+            )}
+          </div>
+          {settings.format === 'gif' && (
+            <p className="text-xs text-muted-foreground">
+              GIF uses the saved animation FPS and playback mode. Colors are
+              limited to 256, alpha is binary, and timing is rounded to GIF
+              centiseconds.
+            </p>
+          )}
+        </fieldset>
+        <div className="min-w-0 space-y-4">
+          <section className="space-y-3" aria-labelledby="output-preview-title">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="output-preview-title" className="text-sm font-medium">
+                Output preview
+              </h2>
+              <span className="font-mono text-xs text-muted-foreground">
+                {dimensions}
+              </span>
+            </div>
+            {validation ? (
+              <div
+                role="alert"
+                className="rounded-md border p-6 text-sm text-muted-foreground"
+              >
+                {validation}
+              </div>
+            ) : (
+              <ExportPreview params={params} />
+            )}
+          </section>
+          <section
+            className="space-y-3 rounded-md border bg-surface p-4"
+            aria-label="Export summary"
+          >
+            <h2 className="text-sm font-medium">Export summary</h2>
+            <p className="font-mono text-xs text-muted-foreground">
+              {dimensions} · {outputFrames} output{' '}
+              {outputFrames === 1 ? 'frame' : 'frames'} · {outputFiles}{' '}
+              {outputFiles === 1 ? 'file' : 'files'}
+              {settings.format === 'zip' ? ' in ZIP' : ''}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {frames.length} frame references ·{' '}
+              {new Set(frames.map((f) => f.id)).size} unique frames
+              {animation
+                ? ` · ${animation.fps} FPS · ${animation.loopMode}`
+                : ''}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {settings.format === 'sheet' || settings.format === 'json'
+                ? 'Preview uses the final sheet layout and output scale.'
+                : settings.format === 'gif'
+                  ? 'Preview shows the first frame. Generate the GIF to preview encoded playback.'
+                  : settings.format === 'zip'
+                    ? 'Preview shows the first PNG. Each sequence entry receives a distinct numbered file.'
+                    : 'Preview shows the PNG at the selected output scale.'}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Exports use saved edits and frame placements. Canvas zoom, guides,
+              and display DPI are excluded.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={!!validation || task.pending}
+                onClick={() => void generate()}
+              >
+                <Download />
+                Generate export
+              </Button>
+              {task.pending && (
+                <Button variant="outline" onClick={task.cancel}>
+                  Cancel operation
+                </Button>
+              )}
+            </div>
+            {task.pending && (
+              <progress
+                aria-label="Export progress"
+                max={1}
+                value={task.progress}
+                className="w-full accent-primary"
+              />
+            )}
+            <p role="status" className="text-xs text-muted-foreground">
+              {task.message}
+            </p>
+          </section>
+          {result && (
+            <div className="space-y-2">
+              {result.params !== params && (
+                <p className="text-xs text-muted-foreground">
+                  Last completed export uses the earlier settings and project
+                  snapshot.
+                </p>
+              )}
+              <ExportResult
+                key={result.id}
+                blob={result.blob}
+                filename={result.filename}
+              />
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Project backup includes saved sources, frames, collections,
+            animations and panel layout. Uncommitted form changes, recovery
+            drafts and undo history are excluded. Restore archives from the
+            Projects page.
+          </p>
+          <Button asChild variant="ghost" size="sm">
+            <Link to={`/projects/${snapshot.project.id}`}>
+              <RefreshCw />
+              Continue editing
+            </Link>
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}

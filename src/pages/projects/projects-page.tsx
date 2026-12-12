@@ -6,6 +6,7 @@ import {
   ProjectDialog,
   type ProjectAction,
 } from '@/features/projects/project-dialog';
+import { RestoreProject } from '@/features/export/restore-project';
 import { ProjectMenu } from '@/features/projects/project-menu';
 import { useProjectQuery } from '@/features/projects/use-project-query';
 import { projectRepository } from '@/features/storage/storage';
@@ -65,17 +66,20 @@ export function ProjectsPage() {
           <h1>Projects</h1>
           <p>A home for your characters, one project at a time.</p>
         </div>
-        <Button
-          ref={createButton}
-          disabled={state.status !== 'ready'}
-          onClick={() => {
-            focusTarget.current = createButton.current;
-            setAction({ type: 'create' });
-          }}
-        >
-          <Plus aria-hidden="true" />
-          New project
-        </Button>
+        <div className="flex flex-wrap items-start gap-2">
+          <RestoreProject />
+          <Button
+            ref={createButton}
+            disabled={state.status !== 'ready'}
+            onClick={() => {
+              focusTarget.current = createButton.current;
+              setAction({ type: 'create' });
+            }}
+          >
+            <Plus aria-hidden="true" />
+            New project
+          </Button>
+        </div>
       </div>
       {state.status === 'loading' && (
         <p role="status" className="text-sm text-muted-foreground">

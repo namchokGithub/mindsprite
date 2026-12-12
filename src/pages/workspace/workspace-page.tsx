@@ -24,6 +24,7 @@ import {
 } from '@/features/projects/project-dialog';
 import { AssetThumbnail } from '@/features/assets/asset-image';
 import { CanvasViewport } from '@/features/workspace/canvas-viewport';
+import { isShortcutBlocked } from '@/features/workspace/keyboard';
 import { getEditorMode } from '@/features/workspace/editor-modes';
 import { AnimationProvider } from '@/features/animation/animation-provider';
 import { AnimationPreview } from '@/features/animation/animation-preview';
@@ -184,6 +185,24 @@ function Workspace({ data }: { data: WorkspaceData }) {
       if (active.current) setExporting(false);
     }
   };
+  useEffect(() => {
+    const exportShortcut = (event: KeyboardEvent) => {
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        !event.shiftKey ||
+        event.altKey ||
+        event.key.toLowerCase() !== 'e' ||
+        isShortcutBlocked(event)
+      )
+        return;
+      event.preventDefault();
+      navigate(`/projects/${project.id}/export`, {
+        state: { frameIds: [...session.frameSelection.ids] },
+      });
+    };
+    window.addEventListener('keydown', exportShortcut);
+    return () => window.removeEventListener('keydown', exportShortcut);
+  }, [navigate, project.id, session.frameSelection.ids]);
   const complete = (result?: Project) => {
     setAction(null);
     if (!result) navigate('/projects');
@@ -236,6 +255,14 @@ function Workspace({ data }: { data: WorkspaceData }) {
           >
             <Download aria-hidden="true" />
             {exporting ? 'Exporting…' : 'Export PNG'}
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link
+              to={`/projects/${project.id}/export`}
+              state={{ frameIds: [...session.frameSelection.ids] }}
+            >
+              Export Center
+            </Link>
           </Button>
           <ProjectMenu
             name={project.name}

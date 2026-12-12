@@ -1,6 +1,6 @@
 # Mindsprite Architecture
 
-## Current implementation (M01–M04)
+## Current implementation (M01–M05)
 
 Mindsprite is a static React application built with Vite and TypeScript. It has no backend. The foundation provides an application shell, route navigation, shared UI primitives, design tokens, and theme preferences. The M02 storage foundation adds repositories, quotas, usage UI, and metadata autosave/recovery services. Project Management provides a dashboard and project detail routes. Asset Management adds validated static image import, thumbnail/preview UI, and source asset operations. The M02 Workspace adds a Konva preview canvas, Explorer/Inspector panels, viewport controls, project-scoped panel layout persistence, and original-size PNG export.
 
@@ -132,7 +132,7 @@ Source image URLs and load handlers are released on selection changes/unmount. R
 
 ## Editor modes and frames (M03)
 
-`features/workspace/editor-modes.ts` is the mode registry: `source`, `slicer`, `image-editor` and `frame-editor`, each with a label, icon, single-key shortcut (1–4) and three lazily loaded slots (`Toolbar`, `Inspector`, `CanvasOverlay`). Each mode lives in its own folder and exports those three components; `CanvasOverlay` renders inside the Konva Stage above the source image. The top bar switches modes. The mode, source selection and frame selection live in the per-project session store, so switching modes keeps them. The mode is not persisted across reloads.
+`features/workspace/editor-modes.ts` is the mode registry: `source`, `slicer`, `image-editor`, `frame-editor` and `animation`, each with a label, icon, single-key shortcut (1–5) and three lazily loaded slots (`Toolbar`, `Inspector`, `CanvasOverlay`). Each mode lives in its own folder and exports those three components; `CanvasOverlay` renders inside the Konva Stage above the source image. The top bar switches modes. The mode, source selection and frame selection live in the per-project session store, so switching modes keeps them. The mode is not persisted across reloads.
 
 `WorkspaceProvider` owns, per mounted project, the session store, a live query of the project's frames in order, one frame history, and one pixel-jobs instance that is disposed on unmount. Features read them through hooks in `workspace-context.ts`: `useFrames`, `useFrameCommands`, `useFrameHistory`, `usePixelJobs`, `useWorkspaceSession`. Frame selection is a set plus an active frame and a range anchor; `core/workspace/frame-selection.ts` implements click, Cmd/Ctrl toggle and Shift range as pure functions, and selection is pruned to existing frames on read.
 
@@ -163,6 +163,34 @@ Frame deletion (including source-asset deletion) and collection membership remov
 `core/animation/playback.ts` samples elapsed milliseconds independently of React. Late callbacks skip missed positions, Once holds its final frame after its duration, and Ping-pong reverses without repeating endpoints. Duration means one cycle (or the full Once sequence). The Animation provider drives the sampler with requestAnimationFrame, preserves elapsed time through Pause, and resets on saved configuration changes. Leaving the mode or hiding the tab pauses playback. Only displayed-frame changes publish clock state; no image buffers live in Zustand.
 
 The Workspace Animation mode shares zoom/pan/background controls and replaces the frame strip with a sequence timeline. Separate drag handles support pointer and keyboard sorting even when the same frame occurs multiple times. The preview uses edited frame bitmaps from the existing worker/cache, holds the last drawing while uncached work finishes, limits its pending renders, and ignores stale draws. Shared in-flight renders deduplicate repeated references; cancellation is per subscriber. Disposed/aborted bitmap-creation results are closed before caching. All scene transforms remain separate from persisted animation data.
+
+## Export system (M05)
+
+The project-scoped `#/projects/:projectId/export` route loads a consistent read-only IndexedDB snapshot. The Workspace link carries selected frame IDs; users can choose all frames or one saved animation, including repeated sequence entries. Export settings are session-only. Operations capture their snapshot/settings; later edits do not mutate generated files. The last completed result stays available with a notice when settings or source data change. Source-size **Export PNG** remains a separate Workspace action.
+
+`core/export/` defines the `ExportAdapter` contract, settings, deterministic grid/strip layout, naming, GIF sequence/timing and JSON metadata. Rows/columns/cell size zero means auto; explicit rows/columns must contain the selection, and cells must fit every edited/placed frame. Frames are centered in their cells. Scale rounds destination edges; metadata uses those exact output rectangles. `infrastructure/export/` renders through the existing pixel worker/cache and native Canvas, without viewport transforms or display DPI. Short-lived canvases and workers are released in failure/cancellation paths. Previews cap their longest side at 1024 px independently of output resolution.
+
+| Format         | Output contract                                                                                                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Individual PNG | First selected frame at its edited/placed dimensions and requested scale                                                                                                                             |
+| Sheet PNG      | Uniform grid, horizontal strip or vertical strip with outer padding and spacing                                                                                                                      |
+| GIF            | Saved animation sequence/FPS; Once or repeating Loop/Ping-pong; common maximum frame canvas                                                                                                          |
+| ZIP            | Every selected occurrence as a uniquely numbered PNG plus `metadata.json`                                                                                                                            |
+| JSON           | Version 1 `mindsprite-export` metadata with sheet filename/dimensions, ordered frame rectangles/sizes, source references/edits/placement, and the selected animation when all references are present |
+
+Filenames are sanitized basenames with configurable numbering. Transparent PNG preserves RGBA; solid backgrounds are composited before encoding. GIF uses gifenc 1.0.3 in a dedicated incremental worker, with up to 256 colors, alpha threshold 127, disposal to background and cumulative centisecond delay rounding. Ping-pong adds reversed interior positions without repeated endpoints. ZIP uses fflate 0.8.4 in a worker with stored entries because PNG is already compressed. Abort terminates CPU-bound encoders; progress reports sequential render/encode work. These adapters do not write project data.
+
+Export validation caps output at 8192 px per side / 67,108,864 pixels, 4096 sequence entries, 128 million cumulative pixel work and 128 MB encoded output. These are conservative operation safeguards, separate from storage accounting and not measured browser guarantees. Pixel dimensions, metadata rectangles and cancellation have targeted regression coverage; maximum-workload performance remains unverified.
+
+## Project archives (M05)
+
+A `.mindsprite` file is a ZIP containing UTF-8 `manifest.json` and original source bytes at `assets/source-<index>.bin`. The manifest has `format: "mindsprite"`, `version: 1`, `schemaVersion: 4`, plus `project`, `assets`, `frames`, `collections`, `animations` and nullable `workspace`. Asset entries include their ZIP path, MIME type, byte size and dimensions. Blob data is separate; frame and animation references remain IDs. No database migration is introduced by this archive format. Unknown archive/schema versions are rejected.
+
+Backup and archive reading run in a module worker. Backup validates the same manifest contract as restore. ZIP parsing checks both central/local headers, exact paths, unique names, non-overlapping ranges, compression flags, declared and actual expanded sizes and CRC32. Raw DEFLATE is fed in bounded chunks and stops if output exceeds the declared size. Stored/DEFLATE entries are accepted; encrypted, data-descriptor, ZIP64 and multi-disk archives are rejected. The manifest parser creates fresh typed objects and checks image signatures/dimensions, edit/placement bounds, dense frame order, ownership, unique IDs, collection membership, playback settings and all references.
+
+Archive limits: 256 MB compressed and expanded, 8 MB manifest, 4096 ZIP files (including manifest), 10,000 records per entity category and 128 edit operations per frame. Each source must also meet the existing 50 MB/image-dimension validation. A project beyond these safety bounds cannot be backed up/restored by this MVP codec. These limits do not redefine the 888 MB persistence budget.
+
+Restore is an explicit new-project operation: show the validated summary, then assign fresh project/asset/frame/collection/animation IDs and remap every reference. The name gets a `(restored)` suffix; existing projects are never overwritten. All rows, optional panel layout and exact UTF-8 metadata/Blob usage are written by one `budgetedWriter` transaction. Validation, quota, write or cancellation failure rolls back the whole import. The abort listener remains attached to the active transaction until its commit settles. Recovery drafts, session history, theme and uncommitted form changes are excluded from backups.
 
 ## Verification boundaries
 

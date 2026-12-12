@@ -22,6 +22,11 @@ const WorkspacePage = lazy(() =>
     default: module.WorkspacePage,
   })),
 );
+const ExportPage = lazy(() =>
+  import('@/pages/export/export-page').then((module) => ({
+    default: module.ExportPage,
+  })),
+);
 const projectFallback = (
   <div className="page-container" role="status">
     Loading projects…
@@ -55,6 +60,14 @@ export function AppRouter() {
             element={
               <Suspense fallback={projectFallback}>
                 <ProjectPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="projects/:projectId/export"
+            element={
+              <Suspense fallback={projectFallback}>
+                <ExportPage />
               </Suspense>
             }
           />

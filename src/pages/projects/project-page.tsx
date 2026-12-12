@@ -48,6 +48,11 @@ function ProjectDetails({ projectId }: { projectId: string }) {
             <Link to={`/projects/${projectId}`}>Open workspace</Link>
           </Button>
         )}
+        {overview && (
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/projects/${projectId}/export`}>Export Center</Link>
+          </Button>
+        )}
       </div>
       {state.status === 'loading' && <p role="status">Loading project…</p>}
       {state.status === 'error' && (
