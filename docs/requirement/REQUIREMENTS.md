@@ -225,28 +225,19 @@ Secondary Audienceนักวาดที่ต้องการจัดเ�
 
 ![1797013656425](image/REQUIREMENTS/1797013656425.png)
 
-| ID   | Feature                    | Priority |
-| ---- | -------------------------- | -------- |
-| AE01 | Create Multiple Animations | P0       |
-| AE02 | Play / Pause / Stop        | P0       |
-| AE03 | Previous / Next Frame      | P0       |
-| AE04 | Adjustable FPS (1–60)      | P0       |
-| AE05 | Custom Frame Sequence      | P0       |
-| AE06 | Loop / Once / Ping-pong    | P0       |
-| AE07 | Animation Name             | P0       |
-| AE08 | Animation Direction        | P0       |
-| AE09 | Individual Frame Duration  | P1       |
-| AE10 | Timeline Editor            | P1       |
-| AE11 | Animation Presets          | P1       |
-| AE12 | Animation Events           | P2       |
-| AE13 | Animation Transitions      | P2       |
-| AE14 | Animation State Machine    | P3       |
+## Editing History
+
+| ID   | Feature                          | Priority |
+| ---- | -------------------------------- | -------- |
+| HI01 | Undo / Redo                      | P0       |
+| HI02 | Grouped Operations               | P0       |
+| HI03 | History Limit (50 operations)    | P0       |
 
 ## Animation Playground
 
 พื้นที่สำหรับทดสอบ Sprite ในสภาพแวดล้อมจำลอง ก่อนนำไปใช้กับเกมจริง
 
-![1797013707909](image/REQUIREMENTS/1797013707909.png)Sprite Sheet Builder
+![1797013707909](image/REQUIREMENTS/1797013707909.png)
 
 | ID   | Feature                         | Priority |
 | ---- | ------------------------------- | -------- |
@@ -262,6 +253,8 @@ Secondary Audienceนักวาดที่ต้องการจัดเ�
 | AP10 | Attack / Skill Testing          | P2       |
 | AP11 | Multiple Sprite Preview         | P2       |
 | AP12 | Hitbox Visualization            | P3       |
+
+AP01–AP03 ส่งมอบผ่าน Animation Preview ใน Animation Editor (MVP) ส่วนหน้าจอ Animation Playground แบบเต็มเป็น P1
 
 ## Sprite Sheet Builder
 
@@ -326,7 +319,7 @@ Secondary Audienceนักวาดที่ต้องการจัดเ�
 
 ## Conceptual Data Structure
 
-![]()![1797013891637](image/REQUIREMENTS/1797013891637.png)
+![1797013891637](image/REQUIREMENTS/1797013891637.png)
 
 ## Non-functional Requirements
 
@@ -375,6 +368,10 @@ Secondary Audienceนักวาดที่ต้องการจัดเ�
 
 [ ] ปรับ FPS, Loop และ Frame Sequence ได้
 
+[ ] กำหนด Direction ให้ Animation ได้
+
+[ ] Undo / Redo การแก้ไขสำคัญได้
+
 [ ] สร้าง Sprite Sheet ใหม่จาก Animation ได้
 
 [ ] Export PNG, GIF, ZIP และ JSON ได้
@@ -415,7 +412,7 @@ Secondary Audienceนักวาดที่ต้องการจัดเ�
 | Package Manager       | pnpm                          |
 | Deployment            | GitHub Pages                  |
 | CI/CD                 | GitHub Actions                |
-| Offline Support       | vite-plugin-pwa               |
+| Offline Support       | vite-plugin-pwa (Planned, Public Beta) |
 
 ## Rendering Engine — ส่วนสำคัญที่สุด
 
@@ -425,7 +422,7 @@ Konva.js + Native Canvas API โดยแยกหน้าที่ให้ช
 
 | Feature            | Recommended Approach                 |
 | ------------------ | ------------------------------------ |
-| Grid Slicing       | Canvas`<span>drawImage()</span>`     |
+| Grid Slicing       | Canvas `drawImage()`     |
 | Manual Slicing     | Konva + Canvas API                   |
 | Auto Slice         | Alpha Channel + Connected Components |
 | Background Removal | Color Threshold + Flood Fill         |
@@ -475,10 +472,9 @@ Konva.js + Native Canvas API โดยแยกหน้าที่ให้ช
 | Format          | Library / Technology                                                 |
 | --------------- | -------------------------------------------------------------------- |
 | PNG             | Native Canvas API                                                    |
-| JPEG            | Native Canvas API                                                    |
 | WebP            | Native Canvas API (ตาม Browser Support)                              |
-| GIF             | [gifenc](https://github.com/mattdesl/gifenc?utm_source=chatgpt.com)  |
-| ZIP             | [fflate](https://github.com/101arrowz/fflate?utm_source=chatgpt.com) |
+| GIF             | [gifenc](https://github.com/mattdesl/gifenc)  |
+| ZIP             | [fflate](https://github.com/101arrowz/fflate) |
 | JSON            | Native JSON API                                                      |
 | Project Archive | fflate + JSON Manifest                                               |
 
@@ -538,7 +534,8 @@ mindsprite/
 ├── .github/
 ├── docs/
 │   ├── architecture/
-│   ├── requirements/
+│   ├── requirement/
+│   ├── design-system/
 │   └── adr/
 ├── public/
 ├── src/
@@ -701,7 +698,7 @@ interface SpriteAnimation {
 | Background Tasks   | Web Workers                                |
 | Undo / Redo        | Command Pattern                            |
 | Export             | Adapter Pattern                            |
-| Backup             | Versioned`<span>.mindsprite</span>`Archive |
+| Backup             | Versioned `.mindsprite` Archive |
 | Extensibility      | Modular Engines & Features                 |
 
 # Information Architecture & User Flow
@@ -916,6 +913,7 @@ Token Naming
 --editor-grid
 --editor-pivot
 --editor-slice-border
+--editor-invalid
 ```
 
 ## Component Library
@@ -951,7 +949,7 @@ Canvas ควรมี Visual Language ของตัวเอง เพรา�
 | ------------------- | ----------- |
 | Button Hover        | 100ms       |
 | Tooltip             | 300ms delay |
-| Dropdown            | 120ms       |
+| Dropdown            | 100ms       |
 | Panel Collapse      | 150ms       |
 | Dialog              | 150–200ms   |
 | Toast               | 200ms       |
@@ -982,7 +980,7 @@ Professional Creative Workspace ที่เรียนรู้ได้ง่
 
 | Screen               | Priority | Purpose                      |
 | -------------------- | -------- | ---------------------------- |
-| Landing Page         | P0       | แนะนำผลิตภัณฑ์และเริ่มใช้งาน |
+| Landing Page         | P1       | แนะนำผลิตภัณฑ์และเริ่มใช้งาน |
 | Project Dashboard    | P0       | จัดการ Projects              |
 | Asset Library        | P0       | จัดการ Source Images         |
 | Sprite Slicer        | P0       | ตัด Sprite Sheet             |
@@ -991,7 +989,7 @@ Professional Creative Workspace ที่เรียนรู้ได้ง่
 | Animation Editor     | P0       | สร้างและ Preview Animation   |
 | Sprite Sheet Builder | P0       | ประกอบ Sprite Sheet          |
 | Export Center        | P0       | ตั้งค่าและ Export            |
-| Settings             | P0       | Preferences และ Storage      |
+| Settings             | P1       | Preferences และ Storage      |
 | Animation Playground | P1       | ทดสอบการเคลื่อนไหว           |
 | Documentation        | P1       | คู่มือและ Keyboard Shortcuts |
 

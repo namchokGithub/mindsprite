@@ -49,8 +49,8 @@ There are no configured install, development, build, or test commands yet. Setup
 
 ## Documentation
 
-- [Requirements](docs/requirement/REQUIREMENTS.md) — Product scope, technical decisions, architecture, and UX
-- [Implementation Plan](docs/requirement/PLAN.md) — Roadmap, milestones, acceptance criteria, and testing strategy
+- [Requirements](docs/requirement/REQUIREMENTS.md) — Product scope, technical decisions, architecture, UX, and MVP acceptance criteria
+- [Implementation Plan](docs/requirement/PLAN.md) — Roadmap, milestones, exit criteria, and testing strategy
 - [Design System Colors](docs/design-system/colors.md) — Monochrome Lime palette and theme guidelines
 - [Agent Instructions](AGENTS.md) — Repository conventions and implementation guidance
 

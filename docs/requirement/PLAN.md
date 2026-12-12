@@ -56,7 +56,7 @@ Validate critical technologies before full implementation.
 - [ ] Setup GitHub Actions
 - [ ] Setup GitHub Pages Deployment
 - [ ] Create Architecture Documentation
-- [ ] Create AGENTS.md
+- [x] Create AGENTS.md
 - [ ] Create Development Guidelines
 
 Exit Criteria:
@@ -75,6 +75,8 @@ Exit Criteria:
 - [ ] Implement 888 MB Storage Limit
 - [ ] Implement Browser Quota Validation
 - [ ] Implement Storage Usage Tracking
+- [ ] Implement Storage Usage Indicator (Status Bar)
+- [ ] Implement Clear Project Data
 - [ ] Implement Autosave
 - [ ] Implement Project Recovery
 
@@ -82,6 +84,7 @@ Exit Criteria:
 
 - [ ] Implement Project Dashboard
 - [ ] Create Project
+- [ ] Project Thumbnail (default image: `public/images/mindsprite*.png`)
 - [ ] Rename Project
 - [ ] Duplicate Project
 - [ ] Delete Project
@@ -93,11 +96,13 @@ Exit Criteria:
 - [ ] Import PNG, JPEG and WebP
 - [ ] Drag and Drop Import
 - [ ] Multiple File Import
-- [ ] File Validation
+- [ ] File Validation (Type and Size)
+- [ ] Image File Signature Validation
+- [ ] Image Dimension and Pixel Limit Validation
 - [ ] Asset Library
 - [ ] Thumbnail Generation
 - [ ] Asset Metadata
-- [ ] Rename and Delete Assets
+- [ ] Rename, Duplicate and Delete Assets
 - [ ] Preserve Original Assets
 
 #### Workspace
@@ -110,6 +115,7 @@ Exit Criteria:
 - [ ] Implement Konva Canvas
 - [ ] Implement Canvas Zoom and Pan
 - [ ] Implement Checkerboard Background
+- [ ] Implement Shared Empty / Loading / Error States
 - [ ] Implement Basic PNG Export
 
 Exit Criteria:
@@ -218,6 +224,7 @@ Exit Criteria:
 
 - [ ] Real-time Animation Preview
 - [ ] Preview Zoom
+- [ ] Preview Pan
 - [ ] Preview Background
 - [ ] Animation Duration Display
 - [ ] Frame Counter
@@ -264,6 +271,8 @@ Exit Criteria:
 - [ ] Implement Project Restore
 - [ ] Implement Archive Validation
 - [ ] Implement Schema Version Validation
+- [ ] Implement Archive Size and ZIP Bomb Protection
+- [ ] Implement Project Reference Validation
 - [ ] Implement Import Conflict Handling
 
 #### Export Center
@@ -293,6 +302,11 @@ Exit Criteria:
 - [ ] Movement Speed Configuration
 - [ ] Custom Preview Background
 
+#### Advanced Import
+
+- [ ] Paste Image from Clipboard
+- [ ] Animated GIF Import
+
 #### Advanced Editing
 
 - [ ] Batch Operations
@@ -304,6 +318,11 @@ Exit Criteria:
 - [ ] Eraser Tool
 - [ ] Restore Erased Pixels
 - [ ] Per-frame Animation Duration
+- [ ] Custom Horizontal / Vertical Slice Guides
+- [ ] Auto-detect Solid Background
+- [ ] Batch Slicing
+- [ ] Frame Padding
+- [ ] Animation Presets
 
 #### Advanced Export
 
@@ -317,15 +336,16 @@ Exit Criteria:
 #### Application Experience
 
 - [ ] Keyboard Shortcuts
+- [ ] Keyboard Shortcut Settings
 - [ ] Context Menus
 - [ ] Settings Page
 - [ ] Storage Management UI
 - [ ] Default Export Preferences
 - [ ] Offline Support
 - [ ] Responsive Layout
-- [ ] Empty / Loading / Error States
 - [ ] Example Projects
 - [ ] Landing Page
+- [ ] About Page
 - [ ] Getting Started Documentation
 
 Exit Criteria:
@@ -360,10 +380,7 @@ Exit Criteria:
 
 #### Security
 
-- [ ] Image File Signature Validation
-- [ ] Image Dimension and Pixel Limit Validation
-- [ ] Archive and ZIP Bomb Protection
-- [ ] Project Reference Validation
+- [ ] Import and Archive Validation Regression Testing
 - [ ] Content Security Policy
 - [ ] Dependency Security Audit
 - [ ] Verify No User Asset Uploads
@@ -421,6 +438,14 @@ interfaces and data contracts are established.
 ## 6. MVP Scope
 
 Target Version: v0.4.0
+
+Priority mapping:
+
+- P0 → M01–M05 (MVP)
+- P1 → M06 (Public Beta), except the approved MVP exceptions below
+- P2–P3 → after v1.0.0
+
+Approved P1 exceptions in MVP: PM06 Duplicate Project, PM07 Project Search & Sort, and AE10 Timeline Editor (the Timeline is the primary Animation Editor interface).
 
 Included:
 
@@ -515,13 +540,13 @@ Excluded:
 
 ### Branch Naming
 
-- feature/<feature-name></feature>
-- fix/<issue-name></issue>
-- refactor/<module-name></module>
-- docs/<topic></topic>
-- chore/<task-name></task>
-- perf/<optimization-name></optimization>
-- test/<module-name></module>
+- feature/<feature-name>
+- fix/<issue-name>
+- refactor/<module-name>
+- docs/<topic>
+- chore/<task-name>
+- perf/<optimization-name>
+- test/<module-name>
 
 ### Commit Convention
 

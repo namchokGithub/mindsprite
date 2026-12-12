@@ -18,12 +18,12 @@ Shared instructions for AI coding agents working in this repository, regardless 
 - **Current State:** Planning and design assets only. Application source code, dependency manifests, lockfiles, automated tests, and build/CI configuration are not present yet. Roadmap features and README feature descriptions are not evidence of completed implementation.
 - **Planned Core Workflow:** Import → Slice → Refine → Organize → Animate → Export.
 - **Planned MVP (v0.4.0):** Project and asset management, local persistence, shared editor workspace, grid/manual/auto slicing, basic image editing and background removal, frame alignment, undo/redo, animation and directions, sprite sheet generation, PNG/GIF/ZIP/JSON export, and project backup/restore.
-- **Outside MVP:** AI generation/removal services, cloud sync, authentication, collaboration, marketplace, advanced drawing, skeletal animation, 3D assets, animation state machines, advanced atlas packing, engine-specific exporters, and a full mobile editor.
+- **Outside MVP:** AI image generation, local AI background removal, cloud sync, authentication, collaboration, marketplace, advanced drawing, skeletal animation, 3D assets, animation state machines, advanced atlas packing, engine-specific exporters, and a full mobile editor.
 - **Requirements:** [docs/requirement/REQUIREMENTS.md](docs/requirement/REQUIREMENTS.md)
 - **Implementation Plan:** [docs/requirement/PLAN.md](docs/requirement/PLAN.md)
 - **Design Reference:** [docs/design-system/colors.md](docs/design-system/colors.md)
 
-Follow the incremental vertical-slice roadmap: foundation → core workspace → sprite processing → animation → MVP export/backup → public beta → stable release. Check the relevant milestone and acceptance criteria before implementing a feature; do not pull later features into the current scope without approval.
+Follow the incremental vertical-slice roadmap: foundation → core workspace → sprite processing → animation → MVP export/backup → public beta → stable release. Check the relevant PLAN.md milestone exit criteria and the REQUIREMENTS.md MVP Acceptance Criteria before implementing a feature; do not pull later features into the current scope without approval.
 
 ## Tech Stack
 
@@ -56,13 +56,14 @@ Existing project content:
 
 ```text
 mindsprite/
+  .gitignore                # Git ignore rules
   AGENTS.md                 # Shared agent instructions
   README.md                 # Product overview
   LICENSE                   # MIT license
   docs/
     requirement/
-      REQUIREMENTS.md       # Product, technical, architecture, and UX requirements
-      PLAN.md               # Roadmap, milestones, acceptance criteria, and testing strategy
+      REQUIREMENTS.md       # Product, technical, architecture, UX requirements, and MVP acceptance criteria
+      PLAN.md               # Roadmap, milestones, exit criteria, and testing strategy
       image/REQUIREMENTS/   # Embedded requirement illustrations
     design-system/
       colors.md             # Monochrome Lime palette and design guidelines

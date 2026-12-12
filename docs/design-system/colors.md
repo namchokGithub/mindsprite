@@ -3,7 +3,8 @@
 ## Visual Identity
 
 - Color Palette: Monochrome Lime
-- Design Style: Modern Gaming Utility × Professional Creative Tool
+- Design Style: Modern Professional / Minimal
+- Visual Identity: Creative Developer Tool
 - Default Theme: Dark
 - Supported Themes: Dark / Light / System
 - UI Density: Compact
@@ -47,25 +48,27 @@
 
 ## Semantic Colors
 
-| Token   | Hex     |
-| ------- | ------- |
-| Success | #22C55E |
-| Warning | #F59E0B |
-| Error   | #EF4444 |
-| Info    | #60A5FA |
+| Token   | CSS Variable    | Hex     |
+| ------- | --------------- | ------- |
+| Success | `--success`     | #22C55E |
+| Warning | `--warning`     | #F59E0B |
+| Error   | `--destructive` | #EF4444 |
+| Info    | `--info`        | #60A5FA |
+| Ring    | `--ring`        | #B5E853 |
 
 ## Editor-specific Colors
 
-| Token             | Hex     |
-| ----------------- | ------- |
-| Selection         | #B5E853 |
-| Slice Region      | #B5E853 |
-| Guides            | #38BDF8 |
-| Pivot Point       | #F59E0B |
-| Invalid Region    | #EF4444 |
-| Canvas Background | #181818 |
-| Checkerboard A    | #292929 |
-| Checkerboard B    | #353535 |
+| Token             | CSS Variable             | Hex     |
+| ----------------- | ------------------------ | ------- |
+| Selection         | `--editor-selection`     | #B5E853 |
+| Slice Region      | `--editor-slice-border`  | #B5E853 |
+| Guides            | `--editor-guide`         | #38BDF8 |
+| Grid              | `--editor-grid`          | #4A4A4A |
+| Pivot Point       | `--editor-pivot`         | #F59E0B |
+| Invalid Region    | `--editor-invalid`       | #EF4444 |
+| Canvas Background | `--canvas-background`    | #181818 |
+| Checkerboard A    | `--canvas-checker-dark`  | #292929 |
+| Checkerboard B    | `--canvas-checker-light` | #353535 |
 
 ## Color Usage Ratio
 
