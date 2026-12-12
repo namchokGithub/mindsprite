@@ -81,7 +81,8 @@ export function OriginalAssetImage({
   name: string;
 }) {
   const image = useRef<HTMLImageElement>(null);
-  const [failed, setFailed] = useState(false);
+  const [failedBlob, setFailedBlob] = useState<Blob | null>(null);
+  const failed = failedBlob === blob;
   useEffect(() => {
     const element = image.current;
     if (!element) return;
@@ -103,7 +104,9 @@ export function OriginalAssetImage({
         ref={image}
         alt={`Original ${name}`}
         className={failed ? 'hidden' : undefined}
-        onError={() => setFailed(true)}
+        onError={(event) => {
+          if (event.currentTarget.getAttribute('src')) setFailedBlob(blob);
+        }}
       />
     </div>
   );

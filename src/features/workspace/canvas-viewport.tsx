@@ -168,6 +168,7 @@ export function CanvasViewport({
             draggable={tool === 'hand' || space}
             style={{ cursor: tool === 'hand' || space ? 'grab' : 'default' }}
             onWheel={(event) => {
+              if (event.evt.deltaY === 0) return;
               event.evt.preventDefault();
               const pointer = stage.current?.getPointerPosition();
               if (pointer)

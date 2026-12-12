@@ -355,8 +355,10 @@ function Workspace({ data }: { data: WorkspaceData }) {
                     aria-label={`Select image ${asset.name}`}
                     aria-pressed={selected?.id === asset.id}
                     onClick={() => {
-                      if (session.selectedId !== asset.id)
+                      if (session.selectedId !== asset.id) {
+                        setMessage('');
                         session.select(asset.id, fitViewport(size, asset));
+                      }
                     }}
                   >
                     <AssetThumbnail id={asset.id} name={asset.name} />
@@ -448,11 +450,15 @@ function Workspace({ data }: { data: WorkspaceData }) {
         )}
       </div>
       <footer className="workspace-status">
-        <span role="status" className="min-w-0 break-words">
-          {message ||
-            (selected
+        <span className="flex min-w-0 flex-wrap items-center gap-3">
+          <span>
+            {selected
               ? `${selected.width} × ${selected.height} px · ${zoomPercent}%`
-              : 'Select a source image')}
+              : 'Select a source image'}
+          </span>
+          <span role="status" className="min-w-0 break-words">
+            {message}
+          </span>
         </span>
         <span className="flex items-center gap-2">
           <span>{layoutStatus}</span>

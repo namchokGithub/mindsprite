@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { validateImageDimensions } from '../../core/image/image-validation';
 import { projectRepository } from '../storage/storage';
 
-type ImageResult = { id: string; attempt: number } & (
+type ImageResult = { id: string; attempt: number; signal: AbortSignal } & (
   | { status: 'ready'; image: HTMLImageElement }
   | { status: 'error'; message: string }
 );
@@ -11,14 +11,15 @@ export function useCanvasImage(id: string | null) {
   const [result, setResult] = useState<ImageResult>();
   useEffect(() => {
     if (!id) return;
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     let url: string | undefined;
     let image: HTMLImageElement | undefined;
     let cancel = () => {};
     void projectRepository
       .getSourceAsset(id)
       .then(async (asset) => {
-        if (!active) return;
+        if (signal.aborted) return;
         if (!asset)
           throw new Error(
             'This image is no longer available. Select another source image.',
@@ -38,13 +39,15 @@ export function useCanvasImage(id: string | null) {
           loaded.src = url ?? '';
         });
         validateImageDimensions(loaded.naturalWidth, loaded.naturalHeight);
-        if (active) setResult({ id, attempt, status: 'ready', image: loaded });
+        if (!signal.aborted)
+          setResult({ id, attempt, signal, status: 'ready', image: loaded });
       })
       .catch((error) => {
-        if (active)
+        if (!signal.aborted)
           setResult({
             id,
             attempt,
+            signal,
             status: 'error',
             message:
               error instanceof Error
@@ -53,7 +56,7 @@ export function useCanvasImage(id: string | null) {
           });
       });
     return () => {
-      active = false;
+      controller.abort();
       cancel();
       if (image) {
         image.onload = null;
@@ -64,7 +67,9 @@ export function useCanvasImage(id: string | null) {
     };
   }, [id, attempt]);
   const current =
-    result?.id === id && result.attempt === attempt ? result : undefined;
+    result?.id === id && result.attempt === attempt && !result.signal.aborted
+      ? result
+      : undefined;
   return {
     state: !id
       ? { status: 'empty' as const }
