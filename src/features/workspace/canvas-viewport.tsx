@@ -48,6 +48,7 @@ export function CanvasViewport({
   onTool,
   onInspect,
   emptyAction,
+  overlay,
 }: {
   selectedId: string | null;
   viewport: Viewport;
@@ -59,6 +60,8 @@ export function CanvasViewport({
   onTool: (tool: 'select' | 'hand') => void;
   onInspect: () => void;
   emptyAction: ReactNode;
+  /** Konva nodes drawn above the source image layer. */
+  overlay?: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<Konva.Stage>(null);
@@ -211,6 +214,7 @@ export function CanvasViewport({
                 listening={false}
               />
             </Layer>
+            {overlay}
           </Stage>
         </CanvasBoundary>
       )}

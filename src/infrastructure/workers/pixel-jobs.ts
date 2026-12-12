@@ -6,6 +6,10 @@ import type { Result } from './protocol';
 
 const DEFAULT_FRAME_CACHE_BYTES = 64 * 1024 * 1024;
 
+function frameKey({ sourceAssetId, sourceRect, edits, placement }: Frame) {
+  return JSON.stringify([sourceAssetId, sourceRect, edits, placement]);
+}
+
 /**
  * App-facing pixel jobs: one module worker plus a byte-bounded cache of
  * rendered frame bitmaps. Call `dispose` when the owner unmounts.
@@ -46,12 +50,7 @@ export function createPixelJobs({
     options?: RunOptions,
   ): Promise<Result<ImageBitmap>> {
     const { sourceRect, edits, placement } = frame;
-    const key = JSON.stringify([
-      frame.sourceAssetId,
-      sourceRect,
-      edits,
-      placement,
-    ]);
+    const key = frameKey(frame);
     const cached = frames.get(key);
     if (cached) return { status: 'done', output: cached };
     const result = await manager.run(
@@ -78,6 +77,9 @@ export function createPixelJobs({
   return {
     run: manager.run,
     renderFrame,
+    /** The cached bitmap for a synchronous draw, borrowed like renderFrame's. */
+    peekFrame: (frame: Frame): ImageBitmap | undefined =>
+      frames.get(frameKey(frame)),
     dispose() {
       manager.dispose();
       frames.clear();

@@ -1,4 +1,5 @@
 import Dexie from 'dexie';
+import type { FrameChange } from '../../core/history/frame-history';
 import type { Frame, FramePlacement, Rect } from '../../core/models/frame';
 import type { Stored } from '../../core/models/project';
 import type { StorageDatabase } from '../database/storage-database';
@@ -16,9 +17,10 @@ export type FrameInput = Pick<Frame, 'sourceAssetId' | 'sourceRect'> &
 export type FramePatch = Pick<Frame, 'id'> &
   Partial<Pick<Frame, 'sourceRect' | 'edits' | 'placement'>>;
 
-function storeFrame(frame: Frame): Stored<Frame> {
+/** The persisted fields only, in a fixed shape. */
+function frameData(frame: Frame): Frame {
   const { x, y, width, height } = frame.sourceRect;
-  const data: Frame = {
+  return {
     id: frame.id,
     projectId: frame.projectId,
     sourceAssetId: frame.sourceAssetId,
@@ -28,10 +30,45 @@ function storeFrame(frame: Frame): Stored<Frame> {
     placement: frame.placement,
     createdAt: frame.createdAt,
   };
+}
+
+function storeFrame(frame: Frame): Stored<Frame> {
+  const data = frameData(frame);
   return { ...data, bytes: metadataBytes(data) };
 }
 
 const isInteger = Number.isSafeInteger;
+
+/** A change's `before` no longer matches the stored frame. Nothing was written. */
+export class FrameConflictError extends Error {
+  constructor(
+    message = 'Frames changed elsewhere. Reload frames and try again.',
+  ) {
+    super(message);
+    this.name = 'FrameConflictError';
+  }
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) =>
+      sameValue(
+        (a as Record<string, unknown>)[key],
+        (b as Record<string, unknown>)[key],
+      ),
+    )
+  );
+}
+
+/** Compares the persisted fields only, so a `Stored<Frame>` equals its Frame. */
+function sameFrame(a: Frame, b: Frame): boolean {
+  return sameValue(frameData(a), frameData(b));
+}
 
 function validatePlacement(placement: FramePlacement | null): void {
   if (
@@ -269,6 +306,55 @@ export class FrameRepository {
         this.db,
         await orderedFrames(this.db, projectId),
       );
+      return { result: undefined, delta };
+    });
+  }
+
+  /**
+   * Applies history diffs in one transaction. Each `before` must equal the
+   * stored frame (null: absent), or the whole batch rejects with
+   * FrameConflictError. The result must keep `order` dense.
+   */
+  async applyFrameChanges(
+    projectId: string,
+    changes: readonly FrameChange[],
+  ): Promise<void> {
+    if (!changes.length) return;
+    await this.write(async () => {
+      let delta = await touchProject(this.db, projectId);
+      for (const change of changes) {
+        const { before, after } = change;
+        const id = change.before ? change.before.id : change.after.id;
+        const stored = await this.db.frames.get(id);
+        if (
+          before
+            ? !stored ||
+              stored.projectId !== projectId ||
+              !sameFrame(stored, before)
+            : stored
+        )
+          throw new FrameConflictError();
+        if (stored) delta -= stored.bytes;
+        if (!after) {
+          await this.db.frames.delete(id);
+          continue;
+        }
+        if (after.id !== id || after.projectId !== projectId)
+          throw new Error('A frame change cannot move a frame.');
+        validatePlacement(after.placement);
+        await validateSource(
+          this.db,
+          projectId,
+          after.sourceAssetId,
+          after.sourceRect,
+        );
+        const row = storeFrame(after);
+        await this.db.frames.put(row);
+        delta += row.bytes;
+      }
+      const frames = await orderedFrames(this.db, projectId);
+      if (frames.some((frame, order) => frame.order !== order))
+        throw new Error('Frame changes must keep order dense.');
       return { result: undefined, delta };
     });
   }

@@ -22,7 +22,9 @@ src/
   features/storage/ Autosave service, live usage, and Storage settings
   features/projects/ Reactive metadata queries, action menus, and dialogs
   features/assets/ File import, source library, preview, and action dialogs
-  features/workspace/ Konva canvas, session store, panels, and layout writes
+  features/workspace/ Konva canvas, session store, panels, layout writes,
+                   editor modes, frame strip, history and pixel-job context
+  features/slicer/, image-editor/, frame-editor/ Editor mode slots (placeholders)
   shared/
     components/ui/ Locally owned shadcn/ui primitives
     lib/           Shared class-name utility
@@ -126,9 +128,21 @@ Panel handles clamp desktop widths to 240–320 px and support pointer capture p
 
 Source image URLs and load handlers are released on selection changes/unmount. React Konva owns and destroys its stage/layers. The checkerboard is CSS view decoration, never image data. `exportSourcePng` decodes the original Blob into a separate native Canvas at source size and returns PNG, independent of Konva, viewport scale/translation, selection outlines, and display DPI. Temporary canvases/bitmaps are released and download URLs are revoked after browser handoff. Source assets are never overwritten.
 
+## Editor modes and frames (M03)
+
+`features/workspace/editor-modes.ts` is the mode registry: `source`, `slicer`, `image-editor` and `frame-editor`, each with a label, icon, single-key shortcut (1–4) and three lazily loaded slots (`Toolbar`, `Inspector`, `CanvasOverlay`). Each mode lives in its own folder and exports those three components; `CanvasOverlay` renders inside the Konva Stage above the source image. The top bar switches modes. The mode, source selection and frame selection live in the per-project session store, so switching modes keeps them. The mode is not persisted across reloads.
+
+`WorkspaceProvider` owns, per mounted project, the session store, a live query of the project's frames in order, one frame history, and one pixel-jobs instance that is disposed on unmount. Features read them through hooks in `workspace-context.ts`: `useFrames`, `useFrameCommands`, `useFrameHistory`, `usePixelJobs`, `useWorkspaceSession`. Frame selection is a set plus an active frame and a range anchor; `core/workspace/frame-selection.ts` implements click, Cmd/Ctrl toggle and Shift range as pure functions, and selection is pruned to existing frames on read.
+
+Frame edits go through `useFrameCommands()` (create, update, remove, reorder, group). Each command reads the stored frames, builds before/after diffs and executes them on the history. `FrameRepository.applyFrameChanges` applies a diff in one budgeted transaction: every `before` must equal the stored record (or be absent for a create), otherwise the whole batch rejects with `FrameConflictError`; the result must keep `order` dense. Undo/Redo are top-bar buttons and Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z; shortcuts are ignored in text fields, dialogs, menus and during IME composition. History is session-only.
+
+The bottom frame strip lists frames with thumbnails rendered through `renderFrame` and supports click/Shift/Cmd selection. Its actions and item layout are slots in `features/frame-editor/frame-strip-slots.tsx`. `FrameImage` draws a frame in Konva by borrowing the cached bitmap on every draw and requesting a render on a miss, so it never keeps an evicted bitmap.
+
+Mode features live in `features/slicer/`, `features/image-editor/` and `features/frame-editor/` and keep their drafts (slice regions, pending edit, pending alignment) in per-workspace stores outside IndexedDB until Apply. Each Apply is one history entry. Image Editor checks edits with `core/image/frame-edit.ts` (`validateFrameEdit`) before commit. Frame-focused modes cover the source image with the canvas background, draw the active frame, select its source so the Stage renders, and set the session `fitTarget` so Fit and F fit the frame instead of the source image.
+
 ## Pixel workers (M03)
 
-`infrastructure/workers/` runs heavy pixel work off the main thread with a hand-written message protocol and no added dependency. No UI calls it yet; the slicer and editor screens will own its lifetime.
+`infrastructure/workers/` runs heavy pixel work off the main thread with a hand-written message protocol and no added dependency. Each mounted Workspace owns one instance (see Editor modes and frames).
 
 - `protocol.ts` defines `JobTable`, which maps each job kind (`auto-slice`, `remove-background`, `render-frame`) to its input and output. Requests, responses, and results derive from it. `jobs.ts` holds one worker-side handler per kind that calls the `core/` kernels. A new kind is one table entry plus one handler.
 - `createJobManager` runs jobs one at a time on a single reusable module worker. Serializing bounds peak memory to one decoded source plus its output (a 4096² sheet is 64 MiB per copy), keeps results in submission order, and limits a terminate to the job holding the worker. Each job moves `queued → running → done | failed | cancelled`. Results always resolve: `done` with output, `failed` with a code (`decode-failed`, `job-failed`, `worker-crashed`), or `cancelled`. Progress is forwarded in worker order only while the job is running.

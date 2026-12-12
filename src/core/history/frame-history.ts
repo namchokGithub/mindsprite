@@ -29,7 +29,8 @@ export interface FrameHistory {
   redo(): Promise<readonly FrameChange[] | null>;
   /** Merges executes until the matching endGroup into one entry. Nestable; the outer label wins. */
   beginGroup(label: string): void;
-  endGroup(): void;
+  /** Resolves once the closed group is recorded (after its queued executes). */
+  endGroup(): Promise<void>;
   getSnapshot(): HistorySnapshot;
   subscribe(listener: () => void): () => void;
 }
@@ -161,12 +162,12 @@ export function createFrameHistory({
     endGroup() {
       if (!group) throw new Error('endGroup called without beginGroup.');
       group.depth -= 1;
-      if (group.depth > 0) return;
+      if (group.depth > 0) return Promise.resolve();
       const { label, changes } = group;
       group = null;
       // Executes called inside the group may still be queued; they write to
       // this group's array, so push only after them.
-      void enqueue(async () => {
+      return enqueue(async () => {
         push({ label, changes: composeChanges(changes) });
       });
     },

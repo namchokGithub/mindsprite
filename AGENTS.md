@@ -15,7 +15,7 @@ Shared instructions for AI coding agents working in this repository, regardless 
 
 - **Project:** Mindsprite — Slice. Animate. Export.
 - **Description:** A lightweight, privacy-first, browser-based sprite management toolkit for game developers, pixel artists, and AI-assisted game creators.
-- **Current State:** M01 application foundation (v0.0.1) is implemented locally: the application shell, Overview/Projects/Appearance routes, semantic tokens, theme preferences, and tooling. Project Management now provides a reactive dashboard, create/rename/duplicate/delete, default thumbnails, search/sort/recent views, and project metadata routes. CI and manual Pages deployment workflows are prepared; remote runs and repository Pages setup remain unverified. M02 Storage & Persistence is implemented as repositories, quota/accounting, Storage UI, and metadata autosave/recovery services. Asset Management now supports validated static image import, library metadata, temporary thumbnails, original preview, and source rename/duplicate/delete. M02 Workspace now provides Konva preview, Explorer/Inspector, zoom/pan, saved panel layout, and original-size PNG export. M03 foundations are implemented without UI: schema v3 reference-based frames, pure pixel/sprite kernels, a pixel Web Worker job runtime, and a frame undo/redo engine. Slicer, Image Editor, and Frame Editor UI, frame counts, custom project thumbnails, and project archive import/export remain planned.
+- **Current State:** M01 application foundation (v0.0.1) is implemented locally: the application shell, Overview/Projects/Appearance routes, semantic tokens, theme preferences, and tooling. Project Management now provides a reactive dashboard, create/rename/duplicate/delete, default thumbnails, search/sort/recent views, and project metadata routes. CI and manual Pages deployment workflows are prepared; remote runs and repository Pages setup remain unverified. M02 Storage & Persistence is implemented as repositories, quota/accounting, Storage UI, and metadata autosave/recovery services. Asset Management now supports validated static image import, library metadata, temporary thumbnails, original preview, and source rename/duplicate/delete. M02 Workspace now provides Konva preview, Explorer/Inspector, zoom/pan, saved panel layout, and original-size PNG export. M03 Sprite Processing is implemented locally: schema v3 reference-based frames, pure pixel/sprite kernels, a pixel Web Worker job runtime, session undo/redo, and Workspace Slicer, Image Editor, and Frame Editor modes with a shared frame strip. Persisting the editor mode per project, frame counts on project cards, custom project thumbnails, and project archive import/export remain planned.
 - **Planned Core Workflow:** Import → Slice → Refine → Organize → Animate → Export.
 - **Planned MVP (v0.4.0):** Project and asset management, local persistence, shared editor workspace, grid/manual/auto slicing, basic image editing and background removal, frame alignment, undo/redo, animation and directions, sprite sheet generation, PNG/GIF/ZIP/JSON export, and project backup/restore.
 - **Outside MVP:** AI image generation, local AI background removal, cloud sync, authentication, collaboration, marketplace, advanced drawing, skeletal animation, 3D assets, animation state machines, advanced atlas packing, engine-specific exporters, and a full mobile editor.
@@ -32,9 +32,9 @@ Installed foundation dependencies are verified by `package.json` and `pnpm-lock.
 - **Language & Frontend:** TypeScript, React, Vite, and React Router; static browser application with no backend.
 - **UI & Styling:** Tailwind CSS v4, shadcn/ui with Radix UI, and Lucide React.
 - **State Management:** Feature-based Zustand stores for application/editor session state.
-- **Rendering & Processing:** Native Canvas thumbnails and ImageBitmap decoding (HTMLImageElement fallback) are implemented. Konva.js/React Konva are installed for Workspace preview and native Canvas exports source PNGs. Pure RGBA kernels live in `src/core/image/` and `src/core/sprite/`; `src/infrastructure/workers/` runs them in a module Web Worker with OffscreenCanvas decode and a main-thread decode fallback. Editor UI integration remains planned.
+- **Rendering & Processing:** Native Canvas thumbnails and ImageBitmap decoding (HTMLImageElement fallback) are implemented. Konva.js/React Konva are installed for Workspace preview and native Canvas exports source PNGs. Pure RGBA kernels live in `src/core/image/` and `src/core/sprite/`; `src/infrastructure/workers/` runs them in a module Web Worker with OffscreenCanvas decode and a main-thread decode fallback. Slicer, Image Editor, and Frame Editor use them through the Workspace provider.
 - **Persistence:** IndexedDB + Dexie.js, schema v3 (v1/v2 records preserved; `workspaces` in v2, reference-based `frames` in v3), for projects, immutable source Blobs, recovery drafts, and a transactional usage ledger. Project metadata autosave/recovery is a service ready for future editor integration.
-- **Validation & Interaction (planned):** Zod and dnd-kit.
+- **Validation & Interaction:** `@dnd-kit/core` and `@dnd-kit/sortable` are installed for the Frame Editor strip; Zod remains planned.
 - **Playback & Export (planned):** Custom requestAnimationFrame playback, native Canvas PNG export, gifenc for GIF, and fflate for ZIP/project archives.
 - **Authentication & External APIs:** None; user assets and project data stay on the user's device.
 - **Testing & Tooling:** Vitest with jsdom (storage integration tests use Node and fake-indexeddb), Playwright (Chromium), ESLint, and Prettier. Testing Library is planned and not installed.
@@ -86,7 +86,8 @@ mindsprite/
     features/storage/       Autosave/recovery, usage display, Storage settings
     features/projects/      Metadata queries, project menus and dialogs
     features/assets/        Import, library, preview, source actions
-    features/workspace/     Canvas, session state, panel controls and persistence
+    features/workspace/     Canvas, session state, panels, editor modes, frame strip, history
+    features/slicer/        Slicer mode slots (image-editor/ and frame-editor/ likewise)
     pages/workspace/        Shared project workspace route
     shared/                 Local shadcn/ui components and utilities
     styles/                 Tailwind v4 and semantic design tokens
@@ -125,7 +126,7 @@ The first core models, infrastructure, and storage feature now exist. Full proce
 
 ### Project-Specific Rules
 
-These rules apply to the foundation and guide later milestones; processing engines exist without editor UI integration:
+These rules apply to the foundation and guide later milestones; processing engines and M03 editor modes exist:
 
 - Keep image, sprite, animation, atlas, export, and history engines independent from React and UI components. Separate Konva interaction/rendering from native Canvas processing.
 - Keep original source assets immutable. Represent frame edits through source references, rectangles, transforms, pivots, and operations; reuse frame references rather than duplicating image data.

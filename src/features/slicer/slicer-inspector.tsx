@@ -1,0 +1,370 @@
+import { useId, useMemo, type ReactNode } from 'react';
+import { gridRects, type GridError } from '@/core/sprite/grid';
+import {
+  useWorkspace,
+  useWorkspaceSession,
+} from '@/features/workspace/workspace-context';
+import { WorkspaceMessage } from '@/features/workspace/workspace-message';
+import { Button } from '@/shared/components/ui/button';
+import { Input } from '@/shared/components/ui/input';
+import { cn } from '@/shared/lib/utils';
+import { toGridSpec, type AutoParams, type GridParams } from './slicer-draft';
+import { useRegionLabels, useSlicer, useSlicerDraft } from './slicer-store';
+
+const GRID_ERRORS: Record<GridError, string> = {
+  'invalid-image-size': 'This image has no usable size.',
+  'invalid-count': 'Rows and columns must be whole numbers of at least 1.',
+  'invalid-cell-size':
+    'Cell width and height must be whole numbers of at least 1 px.',
+  'invalid-margin': 'Margin must be a whole number of 0 px or more.',
+  'invalid-spacing': 'Spacing must be a whole number of 0 px or more.',
+  'no-cells-fit': 'No cells fit. Reduce the margin, spacing or cell size.',
+};
+
+/** Fields each grid error points at, for aria-invalid. */
+const GRID_ERROR_FIELDS: Record<GridError, (keyof GridParams)[]> = {
+  'invalid-image-size': [],
+  'invalid-count': ['rows', 'columns'],
+  'invalid-cell-size': ['cellWidth', 'cellHeight'],
+  'invalid-margin': ['margin'],
+  'invalid-spacing': ['spacing'],
+  'no-cells-fit': [
+    'margin',
+    'spacing',
+    'rows',
+    'columns',
+    'cellWidth',
+    'cellHeight',
+  ],
+};
+
+const isWhole = (value: number, min: number, max = Infinity) =>
+  Number.isInteger(value) && value >= min && value <= max;
+
+function autoError({ alphaThreshold, minArea, mergeDistance }: AutoParams) {
+  if (!isWhole(alphaThreshold, 0, 254))
+    return 'Alpha threshold must be a whole number from 0 to 254.';
+  if (!isWhole(minArea, 1))
+    return 'Minimum area must be a whole number of at least 1.';
+  if (!isWhole(mergeDistance, 0))
+    return 'Merge distance must be a whole number of 0 px or more.';
+  return null;
+}
+
+function NumberField({
+  label,
+  value,
+  min,
+  max,
+  unit,
+  invalid = false,
+  describedBy,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max?: number;
+  unit?: string;
+  invalid?: boolean;
+  describedBy?: string;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="grid min-w-0 gap-1 text-xs text-muted-foreground">
+      <span>
+        {label}
+        {unit && <span className="sr-only"> ({unit})</span>}
+      </span>
+      <Input
+        type="number"
+        inputMode="numeric"
+        step={1}
+        min={min}
+        max={max}
+        value={Number.isFinite(value) ? value : ''}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? describedBy : undefined}
+        disabled={disabled}
+        className={cn(
+          'h-8 font-mono text-foreground',
+          invalid && 'border-destructive',
+        )}
+        onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
+      />
+    </label>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="grid gap-3 border-t p-4">
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function GridSettings({ size }: { size: { width: number; height: number } }) {
+  const slicer = useSlicer();
+  const grid = useSlicerDraft((draft) => draft.grid);
+  const regions = useSlicerDraft((draft) => draft.regions.length);
+  const task = useSlicerDraft((draft) => draft.task.kind);
+  const errorId = useId();
+  const result = useMemo(() => gridRects(size, toGridSpec(grid)), [size, grid]);
+  const invalid = new Set(result.ok ? [] : GRID_ERROR_FIELDS[result.error]);
+  const disabled = task === 'applying';
+  const field = (key: keyof GridParams, label: string, min: number) => (
+    <NumberField
+      label={label}
+      unit={key === 'rows' || key === 'columns' ? undefined : 'pixels'}
+      value={grid[key] as number}
+      min={min}
+      invalid={invalid.has(key)}
+      describedBy={errorId}
+      disabled={disabled}
+      onChange={(value) => slicer.setGrid({ [key]: value })}
+    />
+  );
+  return (
+    <Section title="Grid">
+      <div
+        role="radiogroup"
+        aria-label="Grid size by"
+        className="grid grid-cols-2 gap-1"
+      >
+        {(
+          [
+            ['count', 'Rows & columns'],
+            ['cell', 'Cell size'],
+          ] as const
+        ).map(([mode, label]) => (
+          <Button
+            key={mode}
+            role="radio"
+            aria-checked={grid.mode === mode}
+            variant={grid.mode === mode ? 'outline' : 'ghost'}
+            size="sm"
+            disabled={disabled}
+            onClick={() => slicer.setGrid({ mode })}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {grid.mode === 'count' ? (
+          <>
+            {field('rows', 'Rows', 1)}
+            {field('columns', 'Columns', 1)}
+          </>
+        ) : (
+          <>
+            {field('cellWidth', 'Cell width', 1)}
+            {field('cellHeight', 'Cell height', 1)}
+          </>
+        )}
+        {field('margin', 'Margin', 0)}
+        {field('spacing', 'Spacing', 0)}
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="size-4 accent-primary"
+          checked={grid.skipEmpty}
+          disabled={disabled}
+          onChange={(event) =>
+            slicer.setGrid({ skipEmpty: event.currentTarget.checked })
+          }
+        />
+        Skip empty frames
+      </label>
+      {result.ok ? (
+        <p
+          className="text-xs leading-5 text-muted-foreground"
+          aria-live="polite"
+        >
+          {result.rows} × {result.columns} cells of {result.rects[0]!.width} ×{' '}
+          {result.rects[0]!.height} px.
+          {(result.remainder.width > 0 || result.remainder.height > 0) &&
+            ` ${result.remainder.width} × ${result.remainder.height} px left over at the right and bottom edges.`}
+          {grid.skipEmpty &&
+            task !== 'checking' &&
+            ` ${result.rects.length - regions} empty ${result.rects.length - regions === 1 ? 'cell' : 'cells'} skipped.`}
+          {task === 'checking' && ' Checking for empty cells…'}
+        </p>
+      ) : (
+        <p
+          id={errorId}
+          role="alert"
+          className="text-xs leading-5 text-destructive"
+        >
+          {GRID_ERRORS[result.error]}
+        </p>
+      )}
+    </Section>
+  );
+}
+
+function AutoSettings() {
+  const slicer = useSlicer();
+  const auto = useSlicerDraft((draft) => draft.auto);
+  const task = useSlicerDraft((draft) => draft.task);
+  const errorId = useId();
+  const error = autoError(auto);
+  const busy = task.kind !== 'idle';
+  return (
+    <Section title="Auto detect">
+      <p className="text-xs leading-5 text-muted-foreground">
+        Finds sprites separated by transparent pixels.
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <NumberField
+          label="Alpha threshold"
+          value={auto.alphaThreshold}
+          min={0}
+          max={254}
+          invalid={error?.startsWith('Alpha')}
+          describedBy={errorId}
+          disabled={busy}
+          onChange={(alphaThreshold) => slicer.setAuto({ alphaThreshold })}
+        />
+        <NumberField
+          label="Minimum area"
+          unit="pixels"
+          value={auto.minArea}
+          min={1}
+          invalid={error?.startsWith('Minimum')}
+          describedBy={errorId}
+          disabled={busy}
+          onChange={(minArea) => slicer.setAuto({ minArea })}
+        />
+        <NumberField
+          label="Merge distance"
+          unit="pixels"
+          value={auto.mergeDistance}
+          min={0}
+          invalid={error?.startsWith('Merge')}
+          describedBy={errorId}
+          disabled={busy}
+          onChange={(mergeDistance) => slicer.setAuto({ mergeDistance })}
+        />
+      </div>
+      {error && (
+        <p
+          id={errorId}
+          role="alert"
+          className="text-xs leading-5 text-destructive"
+        >
+          {error}
+        </p>
+      )}
+      {task.kind === 'detecting' ? (
+        <div className="grid gap-2">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <progress
+              className="h-2 min-w-0 flex-1 accent-primary"
+              value={task.progress}
+              max={1}
+              aria-label="Detection progress"
+            />
+            <span className="font-mono">
+              {Math.round(task.progress * 100)}%
+            </span>
+          </div>
+          <Button variant="outline" size="sm" onClick={slicer.cancel}>
+            Cancel detection
+          </Button>
+        </div>
+      ) : (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy || error !== null}
+          onClick={() => void slicer.detect()}
+        >
+          Detect sprites
+        </Button>
+      )}
+    </Section>
+  );
+}
+
+function ManualHelp() {
+  return (
+    <Section title="Manual">
+      <p className="text-xs leading-6 text-muted-foreground">
+        Drag on the canvas to draw a region. Drag a region to move it, or use
+        its handles to resize. With the canvas focused, Delete removes the
+        selected region and Esc clears the selection.
+      </p>
+    </Section>
+  );
+}
+
+export function SlicerInspector() {
+  const { assets } = useWorkspace();
+  const selectedId = useWorkspaceSession((state) => state.selectedId);
+  const asset = assets.find((candidate) => candidate.id === selectedId);
+  const method = useSlicerDraft((draft) => draft.method);
+  const count = useSlicerDraft((draft) => draft.regions.length);
+  const selected = useSlicerDraft((draft) =>
+    draft.selected === null ? null : draft.regions[draft.selected],
+  );
+  const selectedIndex = useSlicerDraft((draft) => draft.selected);
+  const labels = useRegionLabels();
+  const notice = useSlicerDraft((draft) => draft.notice);
+  const size = useMemo(
+    () => (asset ? { width: asset.width, height: asset.height } : null),
+    [asset],
+  );
+  if (!asset || !size)
+    return (
+      <WorkspaceMessage
+        title="Choose a source image"
+        description="Select an image in the Project Explorer to slice it into frames."
+      />
+    );
+  return (
+    <div className="pb-2">
+      <div className="p-4">
+        <h3 className="truncate text-sm font-medium" title={asset.name}>
+          Slice {asset.name}
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {asset.width} × {asset.height} px
+        </p>
+      </div>
+      {method === 'grid' && <GridSettings size={size} />}
+      {method === 'auto' && <AutoSettings />}
+      {method === 'manual' && <ManualHelp />}
+      <Section title="Preview">
+        <p className="text-xs leading-5 text-muted-foreground">
+          {count === 1 ? '1 region' : `${count} regions`} outlined on the
+          canvas. Apply creates frames in reading order as one undo step.
+        </p>
+        {selected && selectedIndex !== null && (
+          <p className="font-mono text-xs">
+            Region {labels[selectedIndex]}: {selected.x}, {selected.y} ·{' '}
+            {selected.width} × {selected.height} px
+          </p>
+        )}
+      </Section>
+      {notice && (
+        // Announced by the toolbar, which stays visible when this panel is closed.
+        <p
+          className={cn(
+            'mx-4 rounded bg-surface px-3 py-2 text-xs leading-5',
+            notice.tone === 'error'
+              ? 'text-destructive'
+              : 'text-muted-foreground',
+          )}
+        >
+          {notice.text}
+        </p>
+      )}
+    </div>
+  );
+}

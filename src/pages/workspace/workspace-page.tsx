@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useStore } from 'zustand';
 import {
@@ -24,7 +24,12 @@ import {
 } from '@/features/projects/project-dialog';
 import { AssetThumbnail } from '@/features/assets/asset-image';
 import { CanvasViewport } from '@/features/workspace/canvas-viewport';
-import { createWorkspaceSession } from '@/features/workspace/session-store';
+import { getEditorMode } from '@/features/workspace/editor-modes';
+import { FrameStrip } from '@/features/workspace/frame-strip';
+import { HistoryControls } from '@/features/workspace/history-controls';
+import { ModeSwitcher } from '@/features/workspace/mode-switcher';
+import { useWorkspace } from '@/features/workspace/workspace-context';
+import { WorkspaceProvider } from '@/features/workspace/workspace-provider';
 import { useWorkspaceLayout } from '@/features/workspace/use-layout';
 import { ResizeHandle } from '@/features/workspace/resize-handle';
 import { WorkspaceMessage } from '@/features/workspace/workspace-message';
@@ -90,14 +95,18 @@ function WorkspaceRoute({ projectId }: { projectId: string }) {
         />
       </div>
     );
-  return <Workspace data={state.data} />;
+  return (
+    <WorkspaceProvider project={state.data.project} assets={state.data.assets}>
+      <Workspace data={state.data} />
+    </WorkspaceProvider>
+  );
 }
 
 function Workspace({ data }: { data: WorkspaceData }) {
   const { project, assets } = data;
   const navigate = useNavigate();
-  const [store] = useState(createWorkspaceSession);
-  const session = useStore(store);
+  const session = useStore(useWorkspace().session);
+  const mode = getEditorMode(session.mode);
   const {
     layout,
     update,
@@ -123,8 +132,9 @@ function Workspace({ data }: { data: WorkspaceData }) {
       exportController.current?.abort();
     };
   }, []);
+  const fitTarget = session.fitTarget ?? selected;
   const fit = () => {
-    if (selected) session.setViewport(fitViewport(size, selected));
+    if (fitTarget) session.setViewport(fitViewport(size, fitTarget));
   };
   const zoom = (scale: number) =>
     session.setViewport(
@@ -206,7 +216,9 @@ function Workspace({ data }: { data: WorkspaceData }) {
             {project.name}
           </h1>
         </div>
+        <ModeSwitcher />
         <div className="flex flex-wrap items-center gap-2">
+          <HistoryControls onMessage={setMessage} />
           <Button asChild variant="outline" size="sm">
             <Link to={`/projects/${project.id}/assets`}>Manage assets</Link>
           </Button>
@@ -267,7 +279,7 @@ function Workspace({ data }: { data: WorkspaceData }) {
         >
           <Hand aria-hidden="true" />
         </Button>
-        <Button variant="ghost" size="sm" disabled={!selected} onClick={fit}>
+        <Button variant="ghost" size="sm" disabled={!fitTarget} onClick={fit}>
           <Scan aria-hidden="true" />
           Fit
         </Button>
@@ -304,6 +316,9 @@ function Workspace({ data }: { data: WorkspaceData }) {
         >
           <Grid2X2 aria-hidden="true" />
         </Button>
+        <Suspense fallback={null}>
+          <mode.Toolbar />
+        </Suspense>
         <span className="hidden min-w-0 flex-1 truncate px-2 text-xs text-muted-foreground lg:block">
           {selected?.name ?? 'Canvas'}
         </span>
@@ -395,6 +410,11 @@ function Workspace({ data }: { data: WorkspaceData }) {
           onTool={session.setTool}
           onInspect={() => update({ inspectorCollapsed: false })}
           emptyAction={manage}
+          overlay={
+            <Suspense fallback={null}>
+              <mode.CanvasOverlay />
+            </Suspense>
+          }
         />
         {!layout.inspectorCollapsed && (
           <ResizeHandle
@@ -411,36 +431,9 @@ function Workspace({ data }: { data: WorkspaceData }) {
             aria-label="Inspector"
           >
             <h2>Inspector</h2>
-            {selected ? (
-              <div className="p-4">
-                <h3 className="mb-5 text-xs font-medium text-muted-foreground">
-                  Source image
-                </h3>
-                <dl className="workspace-properties">
-                  <dt>Name</dt>
-                  <dd>{selected.name}</dd>
-                  <dt>Dimensions</dt>
-                  <dd>
-                    {selected.width} × {selected.height} px
-                  </dd>
-                  <dt>Format</dt>
-                  <dd>{selected.type.replace('image/', '').toUpperCase()}</dd>
-                  <dt>Size</dt>
-                  <dd>{selected.size.toLocaleString()} bytes</dd>
-                  <dt>Imported</dt>
-                  <dd>{new Date(selected.createdAt).toLocaleString()}</dd>
-                </dl>
-                <p className="mt-6 text-xs leading-6 text-muted-foreground">
-                  Original pixels are preserved. PNG export uses the original
-                  dimensions and transparency.
-                </p>
-              </div>
-            ) : (
-              <WorkspaceMessage
-                title="Nothing selected"
-                description="Select a source image to inspect its properties."
-              />
-            )}
+            <Suspense fallback={<WorkspaceMessage title="Loading…" />}>
+              <mode.Inspector />
+            </Suspense>
             <div className="border-t p-4">
               <Button variant="ghost" size="sm" onClick={reset}>
                 Reset panel layout
@@ -449,6 +442,7 @@ function Workspace({ data }: { data: WorkspaceData }) {
           </aside>
         )}
       </div>
+      <FrameStrip />
       <footer className="workspace-status">
         <span className="flex min-w-0 flex-wrap items-center gap-3">
           <span>

@@ -190,48 +190,54 @@ Processing Engine verification:
 
 #### Sprite Slicer
 
-- [ ] Grid Slicing
-- [ ] Row and Column Configuration
-- [ ] Custom Frame Dimensions
-- [ ] Margin and Spacing
-- [ ] Manual Rectangle Selection
-- [ ] Resize and Move Slice Regions
-- [ ] Auto Slice Transparent Regions
-- [ ] Skip Empty Frames
-- [ ] Live Slice Preview
+- [X] Grid Slicing
+- [X] Row and Column Configuration
+- [X] Custom Frame Dimensions
+- [X] Margin and Spacing
+- [X] Manual Rectangle Selection
+- [X] Resize and Move Slice Regions
+- [X] Auto Slice Transparent Regions
+- [X] Skip Empty Frames
+- [X] Live Slice Preview
+
+Sprite Slicer verification: Slicer mode supports grid (rows/columns or cell size, margin, spacing, skip empty), worker auto slice with progress/cancel, and manual draw/move/resize with integer snapping and bounds clamping. Outlines preview before Apply; Apply creates frames in reading order as one undo step. 21 unit tests; Chromium check 31/31 (4×4 grid → 16 frames, sparse skip-empty 16 → 5, auto slice, manual edits, cancel, single Cmd+Z, reload).
 
 #### Image Editor
 
-- [ ] Crop
-- [ ] Resize
-- [ ] Rotate
-- [ ] Flip Horizontal / Vertical
-- [ ] Solid Background Removal
-- [ ] Background Removal Tolerance
-- [ ] Nearest-neighbor Interpolation
-- [ ] Smooth Interpolation
-- [ ] Before / After Preview
+- [X] Crop
+- [X] Resize
+- [X] Rotate
+- [X] Flip Horizontal / Vertical
+- [X] Solid Background Removal
+- [X] Background Removal Tolerance
+- [X] Nearest-neighbor Interpolation
+- [X] Smooth Interpolation
+- [X] Before / After Preview
+
+Image Editor verification: crop, resize (nearest/smooth), 90° rotation, flip, and solid background removal (picker, tolerance, contiguous/global) are appended to the frame edit list with a draft preview and Original toggle; `validateFrameEdit` checks edits before commit. Batch apply is one atomic update and one undo step. 13 unit tests; Chromium check 35/35 compares rendered pixels with independent references and confirms the source Blob SHA-256 is unchanged.
 
 #### Frame Editor
 
-- [ ] Frame Selection
-- [ ] Frame Reordering
-- [ ] Duplicate Frame
-- [ ] Delete Frame
-- [ ] Frame Canvas Normalization
-- [ ] Center Alignment
-- [ ] Bottom Alignment
-- [ ] Manual X/Y Offset
-- [ ] Batch Alignment
+- [X] Frame Selection
+- [X] Frame Reordering
+- [X] Duplicate Frame
+- [X] Delete Frame
+- [X] Frame Canvas Normalization
+- [X] Center Alignment
+- [X] Bottom Alignment
+- [X] Manual X/Y Offset
+- [X] Batch Alignment
+
+Frame Editor verification: the frame strip supports selection, pointer/keyboard reordering with announcements, duplicate (copies follow originals), and delete. Canvas normalization, center/bottom alignment, and manual offsets are previewed as a draft before one undoable update. 19 unit tests; Chromium check 29/29 (shared baseline after bottom alignment, single Cmd+Z, order after reload).
 
 #### History
 
 - [X] Implement Command-based History
-- [ ] Undo / Redo
+- [X] Undo / Redo
 - [X] Grouped Operations
 - [X] History Memory Limit
 
-History verification: `src/core/history/` provides a session-only, data-diff undo/redo engine with grouping, a 50-entry limit, serialized apply, and unchanged state on failed persistence (12 unit tests). User-facing Undo / Redo is wired with the editor UI.
+History verification: `src/core/history/` provides a session-only, data-diff undo/redo engine with grouping, a 50-entry limit, serialized apply, and unchanged state on failed persistence (12 unit tests). Workspace Undo/Redo buttons and Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z apply each command atomically and reject stale changes (`FrameConflictError`). Undo history is session-only.
 
 Exit Criteria:
 
