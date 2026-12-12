@@ -1,8 +1,8 @@
 # Mindsprite Architecture
 
-## Current foundation (M01)
+## Current implementation (M01 and M02 storage)
 
-Mindsprite is a static React application built with Vite and TypeScript. It has no backend. The foundation provides an application shell, route navigation, shared UI primitives, design tokens, and theme preferences. Project management and editing are not implemented yet.
+Mindsprite is a static React application built with Vite and TypeScript. It has no backend. The foundation provides an application shell, route navigation, shared UI primitives, design tokens, and theme preferences. The M02 storage foundation adds repositories, quotas, usage UI, and metadata autosave/recovery services. Project management and editing UI are not implemented yet.
 
 ```text
 src/
@@ -14,6 +14,9 @@ src/
     home/          Overview and planned workflow
     projects/      Core workspace milestone placeholder
     settings/      Working appearance preferences
+  core/models/     Project, source asset, and recovery draft types
+  infrastructure/  Dexie schema, repositories, and browser storage APIs
+  features/storage/ Autosave service, live usage, and Storage settings
   shared/
     components/ui/ Locally owned shadcn/ui primitives
     lib/           Shared class-name utility
@@ -34,16 +37,47 @@ Zustand stores the selected `dark`, `light`, or `system` preference. Only this s
 
 The theme provider synchronizes the root class and `color-scheme` before React paints and listens for system appearance changes. The listener is removed on cleanup. Semantic CSS variables map to Tailwind utilities; the source palette is [colors.md](../design-system/colors.md). Canvas tokens remain separate from application theme tokens.
 
-## Planned boundaries (M02 and later)
+## Module boundaries
 
 - `features/`: Feature UI and orchestration for projects, assets, editing, animation, and export.
 - `core/`: Domain models and processing engines independent of React, Zustand, and Konva UI components.
 - `infrastructure/`: IndexedDB/Dexie, repositories, worker runtimes, and browser integrations.
 
-Do not create these folders until an approved feature needs them. UI coordinates operations through features; infrastructure adapts persistence and workers around independent core contracts. Core engines must not import presentation code.
+Storage is the first implemented feature in these layers. Add further modules only when an approved feature needs them. UI coordinates operations through features; infrastructure adapts persistence and workers around independent core contracts. Core engines must not import presentation code.
 
-IndexedDB will be the source of truth for project data, with transactions, quota validation, recovery, and a combined 888 MB application limit subject to browser quota. Keep source assets immutable and reference frames instead of duplicating pixel data. Heavy processing belongs in cancellable workers with bounded resources and cleanup. No user asset or project data may be uploaded.
+IndexedDB is the source of truth for persisted project metadata, source assets, drafts, and storage accounting, with transactions, quota validation, recovery, and a combined 888 MB application limit subject to browser quota. Keep source assets immutable and reference frames instead of duplicating pixel data. Heavy processing belongs in cancellable workers with bounded resources and cleanup. No user asset or project data may be uploaded.
+
+## Storage and persistence (M02)
+
+`StorageDatabase` registers schema v1 in the `mindsprite` database:
+
+| Table      | Key / indexes     | Purpose                                               |
+| ---------- | ----------------- | ----------------------------------------------------- |
+| `projects` | `id`, `updatedAt` | Project name, timestamps, and revision                |
+| `assets`   | `id`, `projectId` | Immutable source Blob and image metadata              |
+| `drafts`   | `projectId`       | One durable draft with revision and session ownership |
+| `usage`    | `id`              | Transactional total of accounted payload bytes        |
+
+There was no earlier database schema. Future changes must append Dexie versions and supply actual data transformations when required; do not edit the registered v1 schema or manufacture legacy migrations.
+
+All repository writes include the usage ledger in a read/write transaction. Concurrent writers serialize around this ledger. If an operation would exceed 888,000,000 bytes, all its changes roll back. Accounting includes UTF-8 serialized record metadata and source `Blob.size`, including drafts; the ledger and IndexedDB implementation overhead are excluded. This is an application payload budget, not a measurement of filesystem usage or memory.
+
+Browser quota estimates are obtained before opening the transaction. Known concurrent application growth since the estimate is included conservatively. Estimates may be unavailable or approximate; an actual IndexedDB quota error is authoritative and rolls back the transaction. Status UI distinguishes unavailable storage from unavailable quota information. The optional persistence request runs only after a user action and cannot guarantee against manual clearing or all data loss.
+
+The `/settings/storage` page and footer observe database usage through Dexie `liveQuery`, including cross-context invalidations. Clearing all project data requires confirmation and atomically removes projects, their source assets, and recovery drafts; theme preferences remain outside this database. The repository also supports clearing one project without touching other projects.
+
+### Autosave and recovery contract
+
+`AutosaveSession` currently saves **project name metadata**, not future frame/animation/editor content. The repository stores the original source Blob independently; import validation and asset editing are later milestones.
+
+- Create a session with the saved project record and call `update(name)` for edits. The returned promise resolves after the draft is durably staged in IndexedDB.
+- A 500 ms debounce commits the latest staged draft and increments the saved revision. Updates and flushes are serialized. States are `pending`, `saving`, `saved`, and `error`.
+- Call and await `flush()` before leaving a completed session, then `dispose()` to remove its timer. Asynchronous writes cannot be guaranteed to finish during page unload; only successfully staged drafts can be recovered.
+- Inspect `getDraft(projectId)` when opening a future editor. On explicit recovery, `AutosaveSession.recover()` transfers draft ownership to a new session; the interrupted writer can no longer commit it. Call `flush()` to commit recovered data, or use `discardDraft()` with its current owner ID to discard it.
+- Failed commits retain the previous saved project and the durable draft for retry/recovery. Revision/session conflicts reject writes instead of overwriting newer work. A stale draft is retained for manual recovery.
+
+Project creation, import, and editor screens will connect these services in their own milestones. There is no hidden demo project or automatic recovery/clear operation on startup.
 
 ## Verification boundaries
 
-Vitest covers theme persistence, invalid preferences, and storage failures. Playwright covers navigation, refresh recovery, and theme persistence/system synchronization against a production preview using Chromium. These checks do not certify future processing engines, accessibility compliance, or Firefox/Safari support. No processing performance targets have been validated yet.
+Vitest covers theme persistence, invalid preferences, and storage failures. Playwright covers navigation, refresh recovery, and theme persistence/system synchronization against a production preview using Chromium. Eight targeted tests with fake-indexeddb cover storage/recovery integrity, and an isolated Chromium run checked the real IndexedDB/Blob and clear-data UI flows. These checks do not certify future processing engines, real disk-exhaustion behavior, accessibility compliance, or Firefox/Safari support. No processing performance targets have been validated yet.

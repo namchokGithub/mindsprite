@@ -43,21 +43,21 @@ Validate critical technologies before full implementation.
 
 ### M01 — Project Foundation (v0.0.1)
 
-- [x] Initialize React + Vite + TypeScript
-- [x] Configure pnpm, ESLint and Prettier
-- [x] Setup Tailwind CSS v4
-- [x] Setup shadcn/ui and Lucide React
-- [x] Implement Monochrome Lime Design Tokens
-- [x] Implement Dark / Light / System Themes
-- [x] Setup React Router
-- [x] Setup Zustand
-- [x] Create Application Layout
-- [x] Setup Vitest and Playwright
+- [X] Initialize React + Vite + TypeScript
+- [X] Configure pnpm, ESLint and Prettier
+- [X] Setup Tailwind CSS v4
+- [X] Setup shadcn/ui and Lucide React
+- [X] Implement Monochrome Lime Design Tokens
+- [X] Implement Dark / Light / System Themes
+- [X] Setup React Router
+- [X] Setup Zustand
+- [X] Create Application Layout
+- [X] Setup Vitest and Playwright
 - [ ] Setup GitHub Actions — workflow prepared; remote run verification pending
 - [ ] Setup GitHub Pages Deployment — manual workflow prepared; repository setup and deployment verification pending
-- [x] Create Architecture Documentation
-- [x] Create AGENTS.md
-- [x] Create Development Guidelines
+- [X] Create Architecture Documentation
+- [X] Create AGENTS.md
+- [X] Create Development Guidelines
 
 Local verification:
 
@@ -78,16 +78,23 @@ Exit Criteria:
 
 #### Storage & Persistence
 
-- [ ] Implement Dexie Database
-- [ ] Implement Database Schema and Migrations
-- [ ] Implement Repository Layer
-- [ ] Implement 888 MB Storage Limit
-- [ ] Implement Browser Quota Validation
-- [ ] Implement Storage Usage Tracking
-- [ ] Implement Storage Usage Indicator (Status Bar)
-- [ ] Implement Clear Project Data
-- [ ] Implement Autosave
-- [ ] Implement Project Recovery
+- [X] Implement Dexie Database
+- [X] Implement Database Schema and Migrations — initial v1 schema; no legacy schema exists to transform
+- [X] Implement Repository Layer
+- [X] Implement 888 MB Storage Limit
+- [X] Implement Browser Quota Validation
+- [X] Implement Storage Usage Tracking
+- [X] Implement Storage Usage Indicator (Status Bar)
+- [X] Implement Clear Project Data
+- [X] Implement Autosave — metadata service; editor integration follows in later work
+- [X] Implement Project Recovery — durable draft service; recovery UI follows with the editor
+
+Storage verification:
+
+- 8 targeted data-integrity tests cover reopen/Blob preservation, concurrent storage limits, browser quota rejection, transactional rollback, cascading clear, revision/session conflicts, recovery after failed save, and debounced autosave.
+- An isolated Chromium context verified real IndexedDB persistence and recovery, source Blob preservation, clear-data cancellation/confirmation, reactive usage display, and mobile layout.
+- 888 MB means 888,000,000 bytes of project/draft metadata and source Blob payloads; browser database overhead is additional and browser quota remains authoritative.
+- Only the initial schema is defined; no fabricated legacy migration or editor behavior is claimed. Project Management, Asset Management, and Workspace remain separate work below.
 
 #### Project Management
 
@@ -549,13 +556,13 @@ Excluded:
 
 ### Branch Naming
 
-- feature/<feature-name>
-- fix/<issue-name>
-- refactor/<module-name>
-- docs/<topic>
-- chore/<task-name>
-- perf/<optimization-name>
-- test/<module-name>
+- feature/<feature-name></feature>
+- fix/<issue-name></issue>
+- refactor/<module-name></module>
+- docs/<topic></topic>
+- chore/<task-name></task>
+- perf/<optimization-name></optimization>
+- test/<module-name></module>
 
 ### Commit Convention
 

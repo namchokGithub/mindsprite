@@ -45,8 +45,14 @@ Run checks relevant to the change. For example, `pnpm test src/app/providers/the
 - Keep page composition in `pages/`, application wiring in `app/`, and shared primitives in `shared/`. Future engines and persistence follow the [architecture boundaries](architecture/README.md).
 - Use semantic theme tokens from `src/styles/index.css`. Keep the palette consistent with [colors.md](design-system/colors.md).
 - shadcn/ui is configured through `components.json`; its local Button uses Radix Slot, class-variance-authority, and `cn`. Review any CLI-generated diff and obtain approval before it adds dependencies.
-- Keep project data out of localStorage; its current use is limited to the appearance preference.
+- Keep project data out of localStorage; its current use is limited to the appearance preference. Write projects, source Blobs, and drafts through `ProjectRepository` so transactions, revision checks, and storage accounting remain consistent.
 - Handle keyboard focus, recovery paths, cleanup, and browser capability limits. Do not show unfinished editing tools as functional features.
+
+## Storage verification
+
+Run `pnpm test src/infrastructure/repositories/project-repository.test.ts` for the eight data-integrity cases. These tests opt into Node and create a fresh fake IndexedDB factory for each case; they do not touch real browser project data or allocate an 888 MB fixture. Small injected limits exercise concurrent budget enforcement.
+
+For manual browser verification, use an isolated browser profile/context and synthetic project data. Open `#/settings/storage` to check quota reporting, the usage meter, and the explicit persistence request. Project/import UI is not implemented yet; future features use the repository and autosave contract documented in [Architecture](architecture/README.md). Verify confirmation cancellation before accepting any clear operation. A storage estimate cannot substitute for testing true disk exhaustion on target browsers.
 
 ## CI and GitHub Pages handoff
 

@@ -15,7 +15,7 @@ Shared instructions for AI coding agents working in this repository, regardless 
 
 - **Project:** Mindsprite — Slice. Animate. Export.
 - **Description:** A lightweight, privacy-first, browser-based sprite management toolkit for game developers, pixel artists, and AI-assisted game creators.
-- **Current State:** M01 application foundation (v0.0.1) is implemented locally: the application shell, Overview/Projects/Appearance routes, semantic tokens, theme preferences, and tooling. The Projects page is a milestone placeholder, not project management. CI and manual Pages deployment workflows are prepared; remote runs and repository Pages setup remain unverified. Later roadmap features are not implemented.
+- **Current State:** M01 application foundation (v0.0.1) is implemented locally: the application shell, Overview/Projects/Appearance routes, semantic tokens, theme preferences, and tooling. The Projects page is a milestone placeholder, not project management. CI and manual Pages deployment workflows are prepared; remote runs and repository Pages setup remain unverified. M02 Storage & Persistence is implemented as repositories, quota/accounting, Storage UI, and metadata autosave/recovery services. Project CRUD UI, assets import UI, and editor integration remain planned.
 - **Planned Core Workflow:** Import → Slice → Refine → Organize → Animate → Export.
 - **Planned MVP (v0.4.0):** Project and asset management, local persistence, shared editor workspace, grid/manual/auto slicing, basic image editing and background removal, frame alignment, undo/redo, animation and directions, sprite sheet generation, PNG/GIF/ZIP/JSON export, and project backup/restore.
 - **Outside MVP:** AI image generation, local AI background removal, cloud sync, authentication, collaboration, marketplace, advanced drawing, skeletal animation, 3D assets, animation state machines, advanced atlas packing, engine-specific exporters, and a full mobile editor.
@@ -33,11 +33,11 @@ Installed foundation dependencies are verified by `package.json` and `pnpm-lock.
 - **UI & Styling:** Tailwind CSS v4, shadcn/ui with Radix UI, and Lucide React.
 - **State Management:** Feature-based Zustand stores for application/editor session state.
 - **Rendering & Processing (planned):** Konva.js + React Konva for canvas interaction; native Canvas API and ImageData for image processing; Web Workers and OffscreenCanvas with feature detection and fallbacks.
-- **Persistence (planned):** IndexedDB + Dexie.js for project data and image Blobs.
+- **Persistence:** IndexedDB + Dexie.js, schema v1, for projects, immutable source Blobs, recovery drafts, and a transactional usage ledger. Project metadata autosave/recovery is a service ready for future editor integration.
 - **Validation & Interaction (planned):** Zod and dnd-kit.
 - **Playback & Export (planned):** Custom requestAnimationFrame playback, native Canvas PNG export, gifenc for GIF, and fflate for ZIP/project archives.
 - **Authentication & External APIs:** None; user assets and project data stay on the user's device.
-- **Testing & Tooling:** Vitest with jsdom, Playwright (Chromium), ESLint, and Prettier. Testing Library is planned and not installed.
+- **Testing & Tooling:** Vitest with jsdom (storage integration tests use Node and fake-indexeddb), Playwright (Chromium), ESLint, and Prettier. Testing Library is planned and not installed.
 - **Runtime & Package Manager:** Node.js 24 LTS (Node.js 26+ also accepted) and pnpm 11.24.0. pnpm settings live in `pnpm-workspace.yaml`; use the committed lockfile. TypeScript 5.9 is used for compatibility with the installed lint tooling.
 - **Deployment & CI:** GitHub Actions CI and a separate manual-only GitHub Pages workflow are configured under `.github/workflows/`. Remote execution and Pages settings remain pending owner verification. Hash routing and relative Vite assets support static repository hosting.
 - **Later/Evaluation:** Offline/PWA support is planned for public beta; OPFS and PixiJS are evaluation items, not baseline dependencies.
@@ -77,6 +77,9 @@ mindsprite/
   src/
     app/                    Layout, providers/theme store, hash router
     pages/                  Overview, Projects placeholder, Appearance
+    core/models/            Minimal project, source asset, and draft types
+    infrastructure/         IndexedDB schema, repository, browser storage APIs
+    features/storage/       Autosave/recovery, usage display, Storage settings
     shared/                 Local shadcn/ui components and utilities
     styles/                 Tailwind v4 and semantic design tokens
     main.tsx                React entry point
@@ -97,7 +100,7 @@ mindsprite/
 
 Unit tests live beside the affected module as `*.test.ts`. Tool configuration lives at the repository root, including `components.json`, Vite, TypeScript, ESLint, Prettier, Vitest, and Playwright configuration.
 
-Planned boundaries not created yet: `src/features/` for feature orchestration, `src/core/` for independent domain/processing engines, and `src/infrastructure/` for database/repositories/workers/browser adapters. Create only directories required by approved work; see [Architecture](docs/architecture/README.md). Use the actual path `docs/requirement/`, not the illustrative `docs/requirements/` path in REQUIREMENTS.md.
+The first core models, infrastructure, and storage feature now exist. Processing engines, worker adapters, and other feature modules remain planned. Create only directories required by approved work; see [Architecture](docs/architecture/README.md). Use the actual path `docs/requirement/`, not the illustrative `docs/requirements/` path in REQUIREMENTS.md.
 
 ## Architecture Rules
 
@@ -114,7 +117,7 @@ Planned boundaries not created yet: `src/features/` for feature orchestration, `
 
 ### Project-Specific Rules
 
-These rules apply to the foundation and guide later milestones; processing engines and project persistence are not implemented yet:
+These rules apply to the foundation and guide later milestones; processing engines and editor integration are not implemented yet:
 
 - Keep image, sprite, animation, atlas, export, and history engines independent from React and UI components. Separate Konva interaction/rendering from native Canvas processing.
 - Keep original source assets immutable. Represent frame edits through source references, rectangles, transforms, pivots, and operations; reuse frame references rather than duplicating image data.
@@ -190,7 +193,7 @@ These rules apply to the foundation and guide later milestones; processing engin
 
 ### Project Testing Policy
 
-Vitest is configured for colocated `src/**/*.test.ts` using jsdom. Current unit tests cover theme preferences, persistence, invalid values, and blocked storage. Playwright tests in `tests/e2e/` cover routing/refresh and theme persistence/system synchronization against a production preview in Chromium. Broader pipeline, performance, and cross-browser coverage remains planned. The strategy below does not replace the approval and UI-only restrictions above.
+Vitest is configured for colocated `src/**/*.test.ts` using jsdom. Current unit tests cover theme preferences, persistence, invalid values, and blocked storage. Playwright tests in `tests/e2e/` cover routing/refresh and theme persistence/system synchronization against a production preview in Chromium. Eight isolated storage integration tests additionally cover transactions, concurrent limits, quota errors, deletion, save conflicts, autosave, and recovery; the real IndexedDB flow was also checked in a temporary Chromium context. Broader pipeline, performance, and cross-browser coverage remains planned. The strategy below does not replace the approval and UI-only restrictions above.
 
 - Prioritize deterministic unit tests for critical image processing, slicing, alignment, animation timing, storage calculations, validation, export metadata, and history commands.
 - Planned integration coverage includes database/repositories, persistence, imports, worker communication, processing/export pipelines, and backup/restore.

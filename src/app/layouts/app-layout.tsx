@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { Boxes, House, Settings2, ShieldCheck } from 'lucide-react';
+import { Boxes, HardDrive, House, Settings2, ShieldCheck } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
+import { StorageStatus } from '@/features/storage/storage-status';
 import { cn } from '@/shared/lib/utils';
 
 const navigation = [
   { to: '/', label: 'Overview', icon: House },
   { to: '/projects', label: 'Projects', icon: Boxes },
   { to: '/settings', label: 'Appearance', icon: Settings2 },
+  { to: '/settings/storage', label: 'Storage', icon: HardDrive },
 ];
 
 export function AppLayout() {
@@ -49,7 +51,10 @@ export function AppLayout() {
         </span>
       </header>
       <aside className="app-sidebar">
-        <nav aria-label="Main navigation" className="flex gap-1 md:flex-col">
+        <nav
+          aria-label="Main navigation"
+          className="flex min-w-0 gap-1 overflow-x-auto md:flex-col"
+        >
           {navigation.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -77,8 +82,8 @@ export function AppLayout() {
         <Outlet />
       </main>
       <footer className="app-footer">
-        <span>Slice. Animate. Export.</span>
-        <span>Project foundation</span>
+        <span className="hidden sm:inline">Slice. Animate. Export.</span>
+        <StorageStatus />
       </footer>
     </div>
   );

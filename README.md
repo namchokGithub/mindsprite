@@ -8,7 +8,7 @@ The planned workflow is to import sprite sheets, slice individual frames, refine
 
 ## Project Status
 
-The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. Project management and sprite editing are not available yet. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
+The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project management and sprite editing are not available yet. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
 
 The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine → Organize → Animate → Export workflow. The features below are planned, not currently available.
 
@@ -41,7 +41,7 @@ Mindsprite is designed to process images, store project data, and generate expor
 - **Testing and tooling:** Vitest, Playwright, ESLint, Prettier, and pnpm
 - **Hosting and CI/CD:** GitHub Pages and GitHub Actions
 
-The React application, routing, UI foundation, Zustand theme state, and development/test tools are installed. IndexedDB/Dexie, canvas processing, and export libraries remain planned for later milestones. Inter and JetBrains Mono fonts are bundled locally. Hosting serves the static application; future asset processing and project storage will remain in the user's browser.
+The React application, routing, UI foundation, Zustand theme state, and development/test tools are installed. IndexedDB/Dexie storage is installed; canvas processing and export libraries remain planned for later milestones. Inter and JetBrains Mono fonts are bundled locally. Hosting serves the static application; future asset processing and project storage will remain in the user's browser.
 
 ## Development
 
