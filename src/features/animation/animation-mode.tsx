@@ -91,6 +91,32 @@ function AnimationSettings({ animation }: { animation: SpriteAnimation }) {
   return (
     <form onSubmit={submit} className="space-y-3">
       <label className="block space-y-1 text-xs">
+        Animation preset
+        <select
+          className={selectClass}
+          aria-label="Animation preset"
+          defaultValue=""
+          onChange={(event) => {
+            const preset = event.target.value;
+            if (preset !== 'idle' && preset !== 'walk' && preset !== 'run')
+              return;
+            const { frameDurationsMs: _durations, ...value } = draft;
+            void _durations;
+            setDraft({
+              ...value,
+              action: preset,
+              fps: preset === 'idle' ? 4 : preset === 'walk' ? 8 : 12,
+              loopMode: 'loop',
+            });
+          }}
+        >
+          <option value="">Custom settings</option>
+          <option value="idle">Idle · 4 FPS</option>
+          <option value="walk">Walk · 8 FPS</option>
+          <option value="run">Run · 12 FPS</option>
+        </select>
+      </label>
+      <label className="block space-y-1 text-xs">
         Animation name
         <Input
           required
@@ -423,6 +449,14 @@ export function Inspector() {
                         void a.saveAnimation({
                           ...a.animation!,
                           frameIds: [...a.animation!.frameIds, id],
+                          ...(a.animation!.frameDurationsMs
+                            ? {
+                                frameDurationsMs: [
+                                  ...a.animation!.frameDurationsMs,
+                                  Math.round(1000 / a.animation!.fps),
+                                ],
+                              }
+                            : {}),
                         })
                       }
                     >

@@ -38,7 +38,7 @@ export type EditorAction =
   | { type: 'corner'; frameKey: string; color: RgbColor }
   | { type: 'pick'; color: RgbColor }
   | { type: 'choose'; kind: EditKind }
-  | { [K in EditKind]: { type: 'set'; edit: EditOf<K> } }[EditKind]
+  | { type: 'set'; edit: FrameEdit }
   | { type: 'resize-width'; width: number }
   | { type: 'resize-height'; height: number }
   | { type: 'lock-aspect'; locked: boolean }
@@ -61,6 +61,8 @@ export function initialEditorState(): EditorState {
     kind: 'crop',
     edits: {
       crop: { type: 'crop', rect: fullRect(size) },
+      erase: { type: 'erase', rect: fullRect(size) },
+      restore: { type: 'restore', rect: fullRect(size) },
       resize: { type: 'resize', ...size, interpolation: 'nearest' },
       rotate: { type: 'rotate', quarterTurns: 1 },
       flip: { type: 'flip', axis: 'horizontal' },
@@ -94,6 +96,11 @@ export function editorReducer(
         edits: {
           ...edits,
           crop: { type: 'crop', rect: fullRect(action.size) },
+          erase: { type: 'erase', rect: { x: 0, y: 0, width: 1, height: 1 } },
+          restore: {
+            type: 'restore',
+            rect: { x: 0, y: 0, width: 1, height: 1 },
+          },
           resize: { ...edits.resize, ...action.size },
         },
         colorSource: 'default',
@@ -213,6 +220,9 @@ const AXIS_LABEL = { horizontal: 'horizontally', vertical: 'vertically' };
 /** Short human label for an edit, used in the edit list and undo history. */
 export function describeEdit(edit: FrameEdit): string {
   switch (edit.type) {
+    case 'erase':
+    case 'restore':
+      return `${edit.type === 'erase' ? 'Erase' : 'Restore'} ${edit.rect.width}×${edit.rect.height} at ${edit.rect.x},${edit.rect.y}`;
     case 'crop':
       return `Crop ${edit.rect.width}×${edit.rect.height} at ${edit.rect.x},${edit.rect.y}`;
     case 'resize':

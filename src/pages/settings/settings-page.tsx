@@ -2,6 +2,9 @@ import { Monitor, Moon, Sun } from 'lucide-react';
 import { useThemeStore } from '@/app/providers/theme-store';
 import { Button } from '@/shared/components/ui/button';
 
+import { PreferencesPanel } from '@/features/preferences/preferences-panel';
+import { OfflineSettings } from '@/features/offline/offline';
+
 const themes = [
   {
     value: 'dark',
@@ -29,7 +32,7 @@ export function SettingsPage() {
   return (
     <div className="page-container">
       <div className="page-heading">
-        <h1>Appearance</h1>
+        <h1>Settings</h1>
         <p>Make room for the way you work.</p>
       </div>
       <section className="settings-section" aria-labelledby="theme-heading">
@@ -49,7 +52,7 @@ export function SettingsPage() {
               variant="outline"
               aria-pressed={theme === value}
               onClick={() => setTheme(value)}
-              className="theme-option"
+              className="theme-option h-auto min-h-28 items-start gap-3 p-5 text-left whitespace-normal sm:min-h-36"
             >
               <Icon size={22} aria-hidden="true" />
               <span className="font-medium">{label}</span>
@@ -63,6 +66,8 @@ export function SettingsPage() {
           Current preference: {theme}
         </p>
       </section>
+      <PreferencesPanel />
+      <OfflineSettings />
     </div>
   );
 }

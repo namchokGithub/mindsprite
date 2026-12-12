@@ -1,3 +1,4 @@
+import { removeBackground } from '../image/remove-background';
 import {
   throwIfAborted,
   type KernelOptions,
@@ -6,6 +7,9 @@ import {
 import type { Rect } from '../models/frame';
 
 export interface AutoSliceParams {
+  /** Detect the most common opaque corner color, then ignore edge-connected background. */
+  solidBackground?: boolean;
+  backgroundTolerance?: number;
   /** Pixels with alpha above this are solid. Default 0. */
   alphaThreshold?: number;
   /** Drop regions with fewer solid pixels than this, after merging. Default 1. */
@@ -39,7 +43,41 @@ export function autoSlice(
   options?: KernelOptions,
 ): Rect[] {
   const { alphaThreshold = 0, minArea = 1, mergeDistance = 0 } = params;
-  const { width, height, data } = buffer;
+  const { width, height } = buffer;
+  if (params.solidBackground) {
+    const corners = [0, width - 1, (height - 1) * width, width * height - 1];
+    const tolerance = params.backgroundTolerance ?? 0;
+    const opaque = corners.filter((pixel) => buffer.data[pixel * 4 + 3]! > 0);
+    if (opaque.length) {
+      const score = (p: number) =>
+        opaque.filter((q) =>
+          [0, 1, 2].every(
+            (c) =>
+              Math.abs(buffer.data[p * 4 + c]! - buffer.data[q * 4 + c]!) <=
+              tolerance,
+          ),
+        ).length;
+      const chosen = opaque.reduce(
+        (best, p) => (score(p) > score(best) ? p : best),
+        opaque[0]!,
+      );
+      const start = chosen * 4;
+      buffer = removeBackground(
+        buffer,
+        {
+          color: [
+            buffer.data[start]!,
+            buffer.data[start + 1]!,
+            buffer.data[start + 2]!,
+          ],
+          tolerance,
+          mode: 'contiguous',
+        },
+        options,
+      );
+    }
+  }
+  const { data } = buffer;
   const runX0: number[] = [];
   const runX1: number[] = [];
   const runY: number[] = [];

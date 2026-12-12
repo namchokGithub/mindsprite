@@ -13,6 +13,7 @@ import {
   sortableKeyboardCoordinates,
   useSortable,
 } from '@dnd-kit/sortable';
+import { Input } from '@/shared/components/ui/input';
 import { GripVertical, X } from 'lucide-react';
 import type { Frame } from '@/core/models/frame';
 import { FrameStripItem } from '@/features/workspace/frame-strip';
@@ -49,6 +50,48 @@ function TimelineItem({ frame, index }: { frame: Frame; index: number }) {
         aria-label={`Timeline frame ${index + 1}`}
         onClick={() => a.seek(index)}
       />
+      <label className="mt-1 grid gap-1 text-[10px] text-muted-foreground">
+        Duration (ms)
+        <Input
+          key={`${a.animation?.id}:${a.animation?.revision}`}
+          className="h-7 w-20 font-mono text-xs"
+          type="number"
+          min={1}
+          max={60000}
+          step={1}
+          disabled={a.busy}
+          aria-label={`Duration of timeline frame ${index + 1}`}
+          defaultValue={
+            a.animation?.frameDurationsMs?.[index] ??
+            Math.round(1000 / (a.animation?.fps ?? 12))
+          }
+          onBlur={(event) => {
+            const duration = event.target.valueAsNumber;
+            if (
+              !a.animation ||
+              !Number.isSafeInteger(duration) ||
+              duration < 1 ||
+              duration > 60000
+            ) {
+              event.target.value = String(
+                a.animation?.frameDurationsMs?.[index] ??
+                  Math.round(1000 / (a.animation?.fps ?? 12)),
+              );
+              return;
+            }
+            const animation = a.animation;
+            const durations = animation.frameDurationsMs
+              ? [...animation.frameDurationsMs]
+              : animation.frameIds.map(() => Math.round(1000 / animation.fps));
+            if (durations[index] === duration) return;
+            durations[index] = duration;
+            void a.saveAnimation({
+              ...a.animation,
+              frameDurationsMs: durations,
+            });
+          }}
+        />
+      </label>
       <div className="flex justify-between">
         <button
           type="button"
@@ -71,6 +114,13 @@ function TimelineItem({ frame, index }: { frame: Frame; index: number }) {
             void a.saveAnimation({
               ...a.animation,
               frameIds: a.animation.frameIds.filter((_, i) => i !== index),
+              ...(a.animation.frameDurationsMs
+                ? {
+                    frameDurationsMs: a.animation.frameDurationsMs.filter(
+                      (_, i) => i !== index,
+                    ),
+                  }
+                : {}),
             })
           }
         >
@@ -132,6 +182,15 @@ export function AnimationTimeline() {
               void a.saveAnimation({
                 ...a.animation,
                 frameIds: arrayMove(a.animation.frameIds, from, to),
+                ...(a.animation.frameDurationsMs
+                  ? {
+                      frameDurationsMs: arrayMove(
+                        a.animation.frameDurationsMs,
+                        from,
+                        to,
+                      ),
+                    }
+                  : {}),
               });
           }}
         >

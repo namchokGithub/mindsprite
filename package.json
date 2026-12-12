@@ -30,6 +30,7 @@
     "dexie": "4.4.7",
     "fflate": "0.8.4",
     "gifenc": "1.0.3",
+    "gifuct-js": "2.1.2",
     "konva": "10.14.0",
     "lucide-react": "^1.89.0",
     "radix-ui": "^1.8.4",

@@ -29,6 +29,8 @@ export function FrameOverlay({ frame }: { frame: Frame }) {
   const { state, size, ready, edit, issues, identity } = useDraft(frame);
   const { comparing, picking } = state;
   const cropping = state.kind === 'crop' && ready && !comparing;
+  const marking =
+    ['crop', 'erase', 'restore'].includes(state.kind) && ready && !comparing;
   const layer = useRef<Konva.Layer>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
 
@@ -37,6 +39,7 @@ export function FrameOverlay({ frame }: { frame: Frame }) {
   const target = useMemo(
     () => ({
       ...frame,
+      placement: null,
       edits: comparing ? [] : showDraft ? [...frame.edits, edit] : frame.edits,
     }),
     [frame, comparing, showDraft, edit],
@@ -56,12 +59,12 @@ export function FrameOverlay({ frame }: { frame: Frame }) {
 
   useEffect(() => {
     const container = layer.current?.getStage()?.container();
-    if (!container || tool !== 'select' || !(picking || cropping)) return;
+    if (!container || tool !== 'select' || !(picking || marking)) return;
     container.style.cursor = 'crosshair';
     return () => {
       container.style.cursor = '';
     };
-  }, [tool, picking, cropping]);
+  }, [tool, picking, marking]);
 
   useEffect(() => {
     const end = () => (drag.current = null);
@@ -77,7 +80,7 @@ export function FrameOverlay({ frame }: { frame: Frame }) {
   const clampEdge = (value: number, max: number) =>
     Math.min(max, Math.max(0, Math.round(value)));
   const pickAt = async (x: number, y: number) => {
-    const result = await pixels.renderFrame(frame);
+    const result = await pixels.renderFrame({ ...frame, placement: null });
     if (result.status !== 'done') return;
     try {
       dispatch({ type: 'pick', color: readPixel(result.output, x, y) });
@@ -101,7 +104,7 @@ export function FrameOverlay({ frame }: { frame: Frame }) {
           if (x >= 0 && y >= 0 && x < width && y < height) void pickAt(x, y);
           return;
         }
-        if (cropping)
+        if (marking)
           drag.current = {
             x: clampEdge(point.x, width),
             y: clampEdge(point.y, height),
@@ -117,7 +120,12 @@ export function FrameOverlay({ frame }: { frame: Frame }) {
         dispatch({
           type: 'set',
           edit: {
-            type: 'crop',
+            type:
+              state.kind === 'erase'
+                ? 'erase'
+                : state.kind === 'restore'
+                  ? 'restore'
+                  : 'crop',
             rect: {
               x: Math.min(start.x, x),
               y: Math.min(start.y, y),
@@ -144,9 +152,16 @@ export function FrameOverlay({ frame }: { frame: Frame }) {
           : { fill: cssToken('--canvas-background') })}
       />
       {shown?.id === frame.id && <FrameImage frame={shown} listening={false} />}
-      {cropping && edit.type === 'crop' && (
-        <CropOutline rect={edit.rect} size={size} invalid={issues.length > 0} />
-      )}
+      {marking &&
+        (edit.type === 'crop' ||
+          edit.type === 'erase' ||
+          edit.type === 'restore') && (
+          <CropOutline
+            rect={edit.rect}
+            size={size}
+            invalid={issues.length > 0}
+          />
+        )}
     </Layer>
   );
 }

@@ -1,4 +1,4 @@
-import { useId, useMemo, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { gridRects, type GridError } from '@/core/sprite/grid';
 import {
   useWorkspace,
@@ -13,7 +13,8 @@ import { useRegionLabels, useSlicer, useSlicerDraft } from './slicer-store';
 
 const GRID_ERRORS: Record<GridError, string> = {
   'invalid-image-size': 'This image has no usable size.',
-  'invalid-count': 'Rows and columns must be whole numbers of at least 1.',
+  'invalid-count':
+    'Rows and columns must be whole numbers of at least 1, with at most 4096 cells.',
   'invalid-cell-size':
     'Cell width and height must be whole numbers of at least 1 px.',
   'invalid-margin': 'Margin must be a whole number of 0 px or more.',
@@ -41,11 +42,18 @@ const GRID_ERROR_FIELDS: Record<GridError, (keyof GridParams)[]> = {
 const isWhole = (value: number, min: number, max = Infinity) =>
   Number.isInteger(value) && value >= min && value <= max;
 
-function autoError({ alphaThreshold, minArea, mergeDistance }: AutoParams) {
+function autoError({
+  alphaThreshold,
+  minArea,
+  mergeDistance,
+  backgroundTolerance,
+}: AutoParams) {
   if (!isWhole(alphaThreshold, 0, 254))
     return 'Alpha threshold must be a whole number from 0 to 254.';
   if (!isWhole(minArea, 1))
     return 'Minimum area must be a whole number of at least 1.';
+  if (!isWhole(backgroundTolerance ?? 0, 0, 255))
+    return 'Background tolerance must be 0–255.';
   if (!isWhole(mergeDistance, 0))
     return 'Merge distance must be a whole number of 0 px or more.';
   return null;
@@ -220,6 +228,29 @@ function AutoSettings() {
       <p className="text-xs leading-5 text-muted-foreground">
         Finds sprites separated by transparent pixels.
       </p>
+      <label className="flex items-center gap-2 text-xs">
+        <input
+          type="checkbox"
+          checked={auto.solidBackground ?? false}
+          disabled={busy}
+          onChange={(event) =>
+            slicer.setAuto({ solidBackground: event.target.checked })
+          }
+        />
+        Detect solid corner background
+      </label>
+      {auto.solidBackground && (
+        <NumberField
+          label="Background tolerance"
+          value={auto.backgroundTolerance ?? 0}
+          min={0}
+          max={255}
+          disabled={busy}
+          onChange={(backgroundTolerance) =>
+            slicer.setAuto({ backgroundTolerance })
+          }
+        />
+      )}
       <div className="grid grid-cols-2 gap-3">
         <NumberField
           label="Alpha threshold"
@@ -292,6 +323,93 @@ function AutoSettings() {
   );
 }
 
+function GuideSettings() {
+  const slicer = useSlicer();
+  const guides = useSlicerDraft((draft) => draft.guides);
+  const busy = useSlicerDraft((draft) => draft.task.kind !== 'idle');
+  return (
+    <Section title="Slice guides">
+      <p className="text-xs text-muted-foreground">
+        Enter interior positions in pixels, separated by commas. Image edges are
+        included automatically.
+      </p>
+      <label className="grid gap-1 text-xs">
+        Vertical guides (X)
+        <Input
+          disabled={busy}
+          value={guides.vertical}
+          onChange={(e) => slicer.setGuides({ vertical: e.target.value })}
+          placeholder="32, 64, 96"
+        />
+      </label>
+      <label className="grid gap-1 text-xs">
+        Horizontal guides (Y)
+        <Input
+          disabled={busy}
+          value={guides.horizontal}
+          onChange={(e) => slicer.setGuides({ horizontal: e.target.value })}
+          placeholder="32, 64"
+        />
+      </label>
+    </Section>
+  );
+}
+function BatchSettings() {
+  const { assets } = useWorkspace();
+  const slicer = useSlicer();
+  const method = useSlicerDraft((draft) => draft.method);
+  const auto = useSlicerDraft((draft) => draft.auto);
+  const task = useSlicerDraft((draft) => draft.task.kind);
+  const busy = task !== 'idle';
+  const [ids, setIds] = useState<string[]>([]);
+  const targets = ids.filter((id) => assets.some((asset) => asset.id === id));
+  if (method === 'manual') return null;
+  return (
+    <Section title="Batch slicing">
+      <p className="text-xs text-muted-foreground">
+        Apply these grid, guide or auto settings to chosen images in one undo
+        step. All images must fit; at most 4096 frames.
+      </p>
+      <div className="grid max-h-40 gap-2 overflow-auto">
+        {assets.map((asset) => (
+          <label key={asset.id} className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={targets.includes(asset.id)}
+              onChange={(e) =>
+                setIds(
+                  e.target.checked
+                    ? [...ids, asset.id]
+                    : ids.filter((id) => id !== asset.id),
+                )
+              }
+            />
+            {asset.name}
+          </label>
+        ))}
+      </div>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={
+          busy ||
+          !targets.length ||
+          (method === 'auto' && autoError(auto) !== null)
+        }
+        onClick={() => void slicer.batchSlice(targets)}
+      >
+        Slice {targets.length} images
+      </Button>
+      {busy && task !== 'applying' && (
+        <Button size="sm" variant="ghost" onClick={slicer.cancel}>
+          Cancel batch preparation
+        </Button>
+      )}
+    </Section>
+  );
+}
+
 function ManualHelp() {
   return (
     <Section title="Manual">
@@ -340,6 +458,8 @@ export function SlicerInspector() {
       {method === 'grid' && <GridSettings size={size} />}
       {method === 'auto' && <AutoSettings />}
       {method === 'manual' && <ManualHelp />}
+      {method === 'guides' && <GuideSettings />}
+      <BatchSettings />
       <Section title="Preview">
         <p className="text-xs leading-5 text-muted-foreground">
           {count === 1 ? '1 region' : `${count} regions`} outlined on the

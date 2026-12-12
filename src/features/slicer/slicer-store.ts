@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { RgbaBuffer } from '@/core/image/rgba-buffer';
 import type { Rect } from '@/core/models/frame';
+import { guideRects } from '@/core/sprite/guides';
 import { gridRects, isEmptyRegion } from '@/core/sprite/grid';
 import { readingOrder } from '@/core/sprite/regions';
 import {
@@ -87,6 +88,22 @@ function createSlicer({ assets, session, pixels, commands }: Workspace) {
     }
     return decoded.pixels;
   };
+
+  function previewGuides() {
+    restart();
+    const { assetId, guides } = store.getState();
+    const asset = assetOf(assetId);
+    if (!asset) return;
+    try {
+      dispatch({
+        type: 'regions',
+        regions: guideRects(asset, guides.vertical, guides.horizontal),
+      });
+    } catch (error) {
+      dispatch({ type: 'regions', regions: [] });
+      dispatch({ type: 'fail', text: errorText(error, 'Invalid guides.') });
+    }
+  }
 
   async function previewGrid() {
     const token = restart();
@@ -202,6 +219,7 @@ function createSlicer({ assets, session, pixels, commands }: Workspace) {
     decoded = null;
     dispatch({ type: 'source', assetId: state.selectedId });
     if (store.getState().method === 'grid') void previewGrid();
+    if (store.getState().method === 'guides') previewGuides();
   });
   void previewGrid();
 
@@ -219,16 +237,101 @@ function createSlicer({ assets, session, pixels, commands }: Workspace) {
       decoded = null;
       dispatch({ type: 'method', method });
       if (method === 'grid') void previewGrid();
+      if (method === 'guides') previewGuides();
     },
     setGrid(patch: Partial<GridParams>) {
       dispatch({ type: 'grid', patch });
       void previewGrid();
+    },
+    setGuides(patch: Partial<SlicerDraft['guides']>) {
+      dispatch({ type: 'guides', patch });
+      previewGuides();
+    },
+    async batchSlice(ids: string[]) {
+      if (store.getState().task.kind !== 'idle' || !ids.length) return;
+      const { grid, method, guides, auto } = store.getState();
+      if (method === 'manual') return;
+      const token = restart();
+      dispatch({ type: 'task', task: { kind: 'checking' } });
+      try {
+        const inputs: { sourceAssetId: string; sourceRect: Rect }[] = [];
+        for (const [index, id] of ids.entries()) {
+          const asset = assetOf(id);
+          if (!asset) throw new Error('A selected source no longer exists.');
+          let regions: Rect[];
+          if (method === 'guides')
+            regions = guideRects(asset, guides.vertical, guides.horizontal);
+          else if (method === 'auto') {
+            const blob = await pixels.sourceBlob(id);
+            if (token !== generation) return;
+            const handle = pixels.run(
+              'auto-slice',
+              { source: { kind: 'blob', blob }, params: auto },
+              {
+                onProgress: (fraction) => {
+                  if (token === generation)
+                    dispatch({
+                      type: 'task',
+                      task: {
+                        kind: 'detecting',
+                        progress: (index + fraction) / ids.length,
+                      },
+                    });
+                },
+              },
+            );
+            job = handle;
+            const result = await handle.result;
+            if (token !== generation) return;
+            job = null;
+            if (result.status === 'failed')
+              throw new Error(JOB_MESSAGES[result.error.code]);
+            if (result.status === 'cancelled')
+              throw new Error('Batch slicing was cancelled.');
+            regions = result.output;
+          } else {
+            const result = gridRects(asset, toGridSpec(grid));
+            if (!result.ok) throw new Error(`Grid does not fit ${asset.name}.`);
+            regions = result.rects;
+          }
+          if (method !== 'auto' && grid.skipEmpty) {
+            const buffer = await sourcePixels(id);
+            if (token !== generation) return;
+            regions = regions.filter((rect) => !isEmptyRegion(buffer, rect));
+          }
+          if (inputs.length + regions.length > 4096)
+            throw new Error('Batch slicing is limited to 4096 frames.');
+          inputs.push(
+            ...regions.map((sourceRect) => ({ sourceAssetId: id, sourceRect })),
+          );
+        }
+        if (token !== generation) return;
+        dispatch({ type: 'task', task: { kind: 'applying' } });
+        await commands.create(inputs, 'Batch slice images');
+        if (token === generation)
+          dispatch({
+            type: 'applied',
+            count: inputs.length,
+            assetName: `${ids.length} images`,
+          });
+      } catch (error) {
+        if (token === generation)
+          dispatch({
+            type: 'fail',
+            text: errorText(error, 'Batch slicing failed.'),
+          });
+      } finally {
+        decoded = null;
+      }
     },
     setAuto(patch: Partial<AutoParams>) {
       dispatch({ type: 'auto', patch });
     },
     detect,
     cancel() {
+      // A committed history write cannot be cancelled midway. Keep its result
+      // observable instead of orphaning the generation and locking the draft.
+      if (store.getState().task.kind === 'applying') return;
       restart();
       dispatch({ type: 'task', task: { kind: 'idle' } });
     },

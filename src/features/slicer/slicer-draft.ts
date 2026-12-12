@@ -1,7 +1,7 @@
 import type { Rect } from '@/core/models/frame';
 import type { GridSpec } from '@/core/sprite/grid';
 
-export type SlicerMethod = 'grid' | 'auto' | 'manual';
+export type SlicerMethod = 'grid' | 'auto' | 'manual' | 'guides';
 
 export interface GridParams {
   mode: 'count' | 'cell';
@@ -15,6 +15,8 @@ export interface GridParams {
 }
 
 export interface AutoParams {
+  solidBackground?: boolean;
+  backgroundTolerance?: number;
   alphaThreshold: number;
   minArea: number;
   mergeDistance: number;
@@ -43,6 +45,7 @@ export interface SlicerDraft {
   method: SlicerMethod;
   grid: GridParams;
   auto: AutoParams;
+  guides: { vertical: string; horizontal: string };
   regions: Rect[];
   selected: number | null;
   task: SlicerTask;
@@ -55,6 +58,7 @@ export type SlicerAction =
   | { type: 'method'; method: SlicerMethod }
   | { type: 'grid'; patch: Partial<GridParams> }
   | { type: 'auto'; patch: Partial<AutoParams> }
+  | { type: 'guides'; patch: Partial<SlicerDraft['guides']> }
   /** Grid or Auto output replaces the regions and ends the task. */
   | { type: 'regions'; regions: Rect[]; notice?: SlicerNotice }
   | { type: 'task'; task: SlicerTask }
@@ -81,6 +85,7 @@ export function initialDraft(assetId: string | null): SlicerDraft {
       spacing: 0,
       skipEmpty: false,
     },
+    guides: { vertical: '', horizontal: '' },
     auto: { alphaThreshold: 0, minArea: 4, mergeDistance: 0 },
     regions: [],
     selected: null,
@@ -147,6 +152,8 @@ export function reduceDraft(
       };
     case 'grid':
       return { ...draft, grid: { ...draft.grid, ...action.patch } };
+    case 'guides':
+      return { ...draft, guides: { ...draft.guides, ...action.patch } };
     case 'auto':
       return { ...draft, auto: { ...draft.auto, ...action.patch } };
     case 'regions':

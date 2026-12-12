@@ -13,6 +13,9 @@ import { projectRepository } from '@/features/storage/storage';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 
+import { ExampleProjects } from '@/features/examples/example-projects';
+import { ProjectContextMenu } from '@/features/projects/project-context-menu';
+
 const loadProjects = () => projectRepository.listProjects();
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
@@ -190,53 +193,61 @@ export function ProjectsPage() {
           ) : (
             <div className="project-grid">
               {displayed.map((project) => (
-                <article
+                <ProjectContextMenu
                   key={project.id}
-                  className="project-card"
-                  aria-label={project.name}
+                  onAction={(type) => {
+                    focusTarget.current = createButton.current;
+                    setAction({ type, project });
+                  }}
                 >
-                  <Link
-                    to={`/projects/${project.id}`}
-                    className="project-thumbnail"
-                    aria-label={`Open ${project.name}`}
+                  <article
+                    tabIndex={0}
+                    className="project-card"
+                    aria-label={project.name}
                   >
-                    <img
-                      src={`${import.meta.env.BASE_URL}images/mindsprite-128x128.png`}
-                      width={128}
-                      height={128}
-                      alt=""
-                      loading="lazy"
-                    />
-                  </Link>
-                  <div className="flex min-w-0 items-start justify-between gap-2 p-4">
-                    <div className="min-w-0">
-                      <h2 className="mb-2 text-sm font-medium">
-                        <Link
-                          to={`/projects/${project.id}`}
-                          className="block truncate hover:underline"
-                          title={project.name}
-                        >
-                          {project.name}
-                        </Link>
-                      </h2>
-                      <p className="text-xs leading-5 text-muted-foreground">
-                        Modified{' '}
-                        <time
-                          dateTime={new Date(project.updatedAt).toISOString()}
-                        >
-                          {dateFormat.format(project.updatedAt)}
-                        </time>
-                      </p>
+                    <Link
+                      to={`/projects/${project.id}`}
+                      className="project-thumbnail"
+                      aria-label={`Open ${project.name}`}
+                    >
+                      <img
+                        src={`${import.meta.env.BASE_URL}images/mindsprite-128x128.png`}
+                        width={128}
+                        height={128}
+                        alt=""
+                        loading="lazy"
+                      />
+                    </Link>
+                    <div className="flex min-w-0 items-start justify-between gap-2 p-4">
+                      <div className="min-w-0">
+                        <h2 className="mb-2 text-sm font-medium">
+                          <Link
+                            to={`/projects/${project.id}`}
+                            className="block truncate hover:underline"
+                            title={project.name}
+                          >
+                            {project.name}
+                          </Link>
+                        </h2>
+                        <p className="text-xs leading-5 text-muted-foreground">
+                          Modified{' '}
+                          <time
+                            dateTime={new Date(project.updatedAt).toISOString()}
+                          >
+                            {dateFormat.format(project.updatedAt)}
+                          </time>
+                        </p>
+                      </div>
+                      <ProjectMenu
+                        name={project.name}
+                        onAction={(type, trigger) => {
+                          focusTarget.current = trigger;
+                          setAction({ type, project });
+                        }}
+                      />
                     </div>
-                    <ProjectMenu
-                      name={project.name}
-                      onAction={(type, trigger) => {
-                        focusTarget.current = trigger;
-                        setAction({ type, project });
-                      }}
-                    />
-                  </div>
-                </article>
+                  </article>
+                </ProjectContextMenu>
               ))}
             </div>
           )}
@@ -245,6 +256,7 @@ export function ProjectsPage() {
       <p className="mt-4 text-sm text-muted-foreground" role="status">
         {message}
       </p>
+      <ExampleProjects />
       {action && (
         <ProjectDialog
           action={action}

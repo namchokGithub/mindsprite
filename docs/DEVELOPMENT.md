@@ -45,18 +45,18 @@ Run checks relevant to the change. For example, `pnpm test src/app/providers/the
 - Keep page composition in `pages/`, application wiring in `app/`, and shared primitives in `shared/`. Future engines and persistence follow the [architecture boundaries](architecture/README.md).
 - Use semantic theme tokens from `src/styles/index.css`. Keep the palette consistent with [colors.md](design-system/colors.md).
 - shadcn/ui is configured through `components.json`; its local Button uses Radix Slot, class-variance-authority, and `cn`. Review any CLI-generated diff and obtain approval before it adds dependencies.
-- Keep project data out of localStorage; its current use is limited to the appearance preference. Write projects, source Blobs, and drafts through `ProjectRepository` so transactions, revision checks, and storage accounting remain consistent.
+- Keep project data out of localStorage; its use is limited to appearance, shortcuts and export UI preferences. Write projects, source Blobs, and drafts through `ProjectRepository` so transactions, revision checks, and storage accounting remain consistent.
 - Handle keyboard focus, recovery paths, cleanup, and browser capability limits. Do not show unfinished editing tools as functional features.
 
 ## Storage verification
 
 Run `pnpm test src/infrastructure/repositories/project-repository.test.ts` for the 15 data-integrity and project/asset/workspace mutation cases. These tests opt into Node and create a fresh fake IndexedDB factory for each case; they do not touch real browser project data or allocate an 888 MB fixture. Small injected limits exercise concurrent budget enforcement.
 
-For manual browser verification, use an isolated browser profile/context and synthetic project data. Open `#/settings/storage` to check quota reporting, the usage meter, and the explicit persistence request. Project Management is available at `#/projects`, with Workspace at `#/projects/:projectId` and asset management/details at `#/projects/:projectId/assets`. Asset import is available through Manage assets; processing/editing engines remain planned; future features use the repository and autosave contract documented in [Architecture](architecture/README.md). Verify confirmation cancellation before accepting any clear operation. A storage estimate cannot substitute for testing true disk exhaustion on target browsers.
+For manual browser verification, use an isolated browser profile/context and synthetic project data. Open `#/settings/storage` to check quota reporting, the usage meter, and the explicit persistence request. Project Management is available at `#/projects`, with Workspace at `#/projects/:projectId` and asset management/details at `#/projects/:projectId/assets`. Asset import is available through Manage assets; processing/editing tools are implemented; future features use the repository and autosave contract documented in [Architecture](architecture/README.md). Verify confirmation cancellation before accepting any clear operation. A storage estimate cannot substitute for testing true disk exhaustion on target browsers.
 
 ## Project Management verification
 
-Use a clean browser context for a short functional check: create a project, reload its detail URL, rename it, duplicate it, then confirm that search/sorting and the Recent view update. Cancel deletion once before confirming deletion of the copy; verify the original remains. Check missing project URLs and keyboard focus returning from dialogs. The existing default thumbnail must load under a repository subpath. Editing tools, custom thumbnails, frame counts, and project archives are not implemented by this step.
+Use a clean browser context for a short functional check: create a project, reload its detail URL, rename it, duplicate it, then confirm that search/sorting and the Recent view update. Cancel deletion once before confirming deletion of the copy; verify the original remains. Check missing project URLs and keyboard focus returning from dialogs. The existing default thumbnail must load under a repository subpath. Custom thumbnails and project-card frame counts remain planned; editor and archive checks are described below.
 
 ## Asset Management verification
 
@@ -64,7 +64,7 @@ Run `pnpm test src/core/image/image-validation.test.ts src/infrastructure/reposi
 
 Import several valid images together with a damaged file and a MIME/signature mismatch; verify partial-success feedback. Drop an image, preview the original, reload, and check metadata and unchanged source bytes. Rename, duplicate, cancel deletion, then delete the copy and verify the original is still present. Duplicate the project and verify asset-copy isolation. Scroll thumbnails into/out of view, close previews, and leave the project to check URL cleanup. Also verify the ImageBitmap-unavailable fallback and mobile drop-zone layout.
 
-Maximum-size performance, true disk exhaustion, Firefox/Safari behavior, animated formats, clipboard paste, folders/tags, duplicate-image detection, bulk selection/actions, and persistent thumbnail caching remain unverified or unimplemented as recorded in PLAN.md. These import checks do not establish Workspace or M03 processing behavior; see the separate Workspace checks below.
+Maximum-size performance, true disk exhaustion, Firefox/Safari behavior, animated WebP/APNG import, folders/tags, duplicate-image detection, bulk selection/actions, and persistent thumbnail caching remain unverified or unimplemented as recorded in PLAN.md. These import checks do not establish Workspace or M03 processing behavior; see the separate Workspace checks below.
 
 ## Workspace verification
 
@@ -88,6 +88,15 @@ Konva and react-konva are the only dependencies added for Workspace. Schema v2 o
 - Native PNG output is independent of zoom, pan, guides and display DPI. GIF binary alpha, 256-color palettes and centisecond delays differ from PNG RGBA output. Export previews cap display images at 1024 px; output limits and archive format are documented in Architecture.
 - gifenc 1.0.3 has a minimal local declaration for the public API used by its worker; fflate 0.8.4 provides its own types. Keep the locked dependency versions and avoid introducing a codec dependency for tests.
 - Schema v4 remains unchanged. Archive version 1 is a portable application format, not a serialized IndexedDB database. Test malformed/oversized inputs before testing restore writes. Never drop existing data to resolve an import conflict.
+
+## Public beta verification (M06)
+
+- Target critical new logic with `pnpm test src/core/image/beta-editing.test.ts src/core/image/gif.test.ts src/core/playground/movement.test.ts src/infrastructure/repositories/animated-import.test.ts src/infrastructure/export/animated-codec.test.ts src/features/preferences/preferences-store.test.ts`. Include existing affected playback/repository/archive tests when changing optional fields or references.
+- Build, then run `pnpm test:e2e tests/e2e/beta-editing.spec.ts tests/e2e/beta-import-playground.spec.ts tests/e2e/beta-experience.spec.ts tests/e2e/export.spec.ts`. These create isolated synthetic data through public UI. They cover batch undo, picked pixels/erase/restore, pivots/timing, clipboard event/GIF import, focused WASD, native animated export decoding, and offline example creation/export. Clipboard event coverage does not claim operating-system clipboard permission coverage.
+- Offline support is build-only. In `pnpm preview`, visit Settings online and wait for readiness, disconnect, reload, open previously unvisited tools and export. Reconnect and review downloaded updates before activating/reloading. Verify under the deployed GitHub repository path too; no remote deployment is part of local implementation.
+- Native WebP encoding may be absent in a target browser; the adapter reports an error instead of disguising a PNG. APNG uses existing fflate. gifuct-js 2.1.2 (MIT, with js-binary-schema-parser) is the only added beta runtime dependency. Do not substitute native ImageDecoder without considering browser support.
+- If running separate Playwright processes concurrently, give each a distinct `--output=/tmp/<task-results>` and coordinate the preview lifecycle/build. Rebuilding `dist/` during browser checks can invalidate chunks. The normal single-process command needs no override.
+- See [Getting started](GETTING_STARTED.md) for user-facing limits and controls. Large-workload, full browser-matrix and remote Pages verification remain pending; local tests do not establish beta deployment or stable release readiness.
 
 ## CI and GitHub Pages handoff
 

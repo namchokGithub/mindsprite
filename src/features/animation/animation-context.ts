@@ -10,7 +10,11 @@ import type {
   SpriteAnimation,
   SpriteCollection,
 } from '@/core/models/animation';
-import { frameAt, animationDuration } from '@/core/animation/playback';
+import {
+  frameAt,
+  animationDuration,
+  frameStart,
+} from '@/core/animation/playback';
 import { animationRepository } from '@/features/storage/storage';
 import { useProjectQuery } from '@/features/projects/use-project-query';
 import {
@@ -48,7 +52,8 @@ export function useAnimationState() {
   const count = animation?.frameIds.length ?? 0;
   const fps = animation?.fps ?? 12;
   const mode = animation?.loopMode ?? 'loop';
-  const sample = frameAt(current.elapsed, count, fps, mode);
+  const durations = animation?.frameDurationsMs;
+  const sample = frameAt(current.elapsed, count, fps, mode, durations);
   const elapsed = useRef(0);
   useEffect(() => {
     elapsed.current = current.elapsed;
@@ -66,11 +71,11 @@ export function useAnimationState() {
     let handle = 0;
     let start: number | undefined;
     const base = elapsed.current;
-    let lastIndex = frameAt(base, count, fps, mode).index;
+    let lastIndex = frameAt(base, count, fps, mode, durations).index;
     const tick = (time: number) => {
       start ??= time;
       const next = base + time - start;
-      const { index, finished } = frameAt(next, count, fps, mode);
+      const { index, finished } = frameAt(next, count, fps, mode, durations);
       elapsed.current = next;
       if (index !== lastIndex || finished) {
         lastIndex = index;
@@ -88,7 +93,7 @@ export function useAnimationState() {
       cancelAnimationFrame(handle);
       document.removeEventListener('visibilitychange', pause);
     };
-  }, [current.playing, enabled, key, count, fps, mode]);
+  }, [current.playing, enabled, key, count, fps, mode, durations]);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [notice, setNotice] = useState('');
@@ -173,7 +178,7 @@ export function useAnimationState() {
     frame:
       frames.find((f) => f.id === animation?.frameIds[sample.index]) ?? null,
     playing: enabled && current.playing,
-    duration: animationDuration(count, fps, mode),
+    duration: animationDuration(count, fps, mode, durations),
     play: () => {
       elapsed.current = sample.finished ? 0 : current.elapsed;
       if (count)
@@ -190,7 +195,11 @@ export function useAnimationState() {
       setClock({ key, playing: false, elapsed: 0 });
     },
     seek: (index: number) => {
-      elapsed.current = (Math.max(0, Math.min(count - 1, index)) * 1000) / fps;
+      elapsed.current = frameStart(
+        Math.max(0, Math.min(count - 1, index)),
+        fps,
+        durations,
+      );
       setClock({ key, playing: false, elapsed: elapsed.current });
     },
   };

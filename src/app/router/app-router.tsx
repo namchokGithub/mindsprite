@@ -27,6 +27,21 @@ const ExportPage = lazy(() =>
     default: module.ExportPage,
   })),
 );
+const PlaygroundPage = lazy(() =>
+  import('@/pages/playground/playground-page').then((module) => ({
+    default: module.PlaygroundPage,
+  })),
+);
+const GettingStartedPage = lazy(() =>
+  import('@/pages/help/getting-started-page').then((module) => ({
+    default: module.GettingStartedPage,
+  })),
+);
+const AboutPage = lazy(() =>
+  import('@/pages/help/about-page').then((module) => ({
+    default: module.AboutPage,
+  })),
+);
 const projectFallback = (
   <div className="page-container" role="status">
     Loading projects…
@@ -68,6 +83,30 @@ export function AppRouter() {
             element={
               <Suspense fallback={projectFallback}>
                 <ExportPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="projects/:projectId/playground"
+            element={
+              <Suspense fallback={projectFallback}>
+                <PlaygroundPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="getting-started"
+            element={
+              <Suspense fallback={projectFallback}>
+                <GettingStartedPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="about"
+            element={
+              <Suspense fallback={projectFallback}>
+                <AboutPage />
               </Suspense>
             }
           />

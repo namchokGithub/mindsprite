@@ -39,7 +39,7 @@ test('theme persists across navigation and reload and follows system changes', a
   await expect(page.locator('html')).not.toHaveClass(/dark/);
   await page.getByRole('link', { name: 'Projects', exact: true }).click();
   await expect(page.locator('html')).not.toHaveClass(/dark/);
-  await page.getByRole('link', { name: 'Appearance', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'System', exact: false }).click();
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveClass('dark');

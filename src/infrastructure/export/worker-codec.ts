@@ -8,7 +8,25 @@ export type CodecRequest =
       fps: number;
       once: boolean;
     }
-  | { kind: 'gif-frame'; data: Uint8ClampedArray<ArrayBuffer> }
+  | {
+      kind: 'gif-frame';
+      data: Uint8ClampedArray<ArrayBuffer>;
+      durationMs?: number;
+    }
+  | {
+      kind: 'animation-start';
+      format: 'apng' | 'animated-webp';
+      width: number;
+      height: number;
+      count: number;
+      once: boolean;
+    }
+  | {
+      kind: 'animation-frame';
+      data: Uint8ClampedArray<ArrayBuffer> | Uint8Array<ArrayBuffer>;
+      durationMs: number;
+    }
+  | { kind: 'animation-finish' }
   | { kind: 'gif-finish' }
   | { kind: 'zip'; files: Record<string, Uint8Array<ArrayBuffer>> };
 type CodecResponse =

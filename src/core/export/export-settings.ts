@@ -2,9 +2,13 @@ import type { SpriteAnimation } from '../models/animation';
 import type { Frame } from '../models/frame';
 import type { SourceAsset } from '../models/project';
 
-export type ExportFormat = 'png' | 'sheet' | 'gif' | 'zip' | 'json';
+export type ExportFormat =
+  'png' | 'sheet' | 'gif' | 'zip' | 'json' | 'webp' | 'apng' | 'animated-webp';
 export interface ExportSettings {
   format: ExportFormat;
+  powerOfTwo: boolean;
+  maxTextureSize: number;
+  groupByActionDirection: boolean;
   layout: 'grid' | 'horizontal' | 'vertical';
   /** Zero means automatic. Cell dimensions are unscaled pixels. */
   columns: number;
@@ -22,6 +26,9 @@ export interface ExportSettings {
 }
 export const DEFAULT_EXPORT_SETTINGS: ExportSettings = {
   format: 'sheet',
+  powerOfTwo: false,
+  maxTextureSize: 8192,
+  groupByActionDirection: false,
   layout: 'grid',
   columns: 0,
   rows: 0,
@@ -43,6 +50,7 @@ export interface ExportRequest {
   frames: Frame[];
   assets: SourceAsset[];
   animation?: SpriteAnimation | null;
+  animations?: SpriteAnimation[];
   settings: ExportSettings;
 }
 export interface ExportOptions {
@@ -62,8 +70,30 @@ export interface ExportAdapter {
   ): Promise<ExportResult>;
 }
 export function validateSettings(settings: ExportSettings): void {
-  if (!['png', 'sheet', 'gif', 'zip', 'json'].includes(settings.format))
+  if (
+    ![
+      'png',
+      'sheet',
+      'gif',
+      'zip',
+      'json',
+      'webp',
+      'apng',
+      'animated-webp',
+    ].includes(settings.format)
+  )
     throw new Error('Choose a supported export format.');
+  if (
+    typeof settings.powerOfTwo !== 'boolean' ||
+    typeof settings.groupByActionDirection !== 'boolean'
+  )
+    throw new Error('Invalid texture options.');
+  if (
+    !Number.isInteger(settings.maxTextureSize) ||
+    settings.maxTextureSize < 1 ||
+    settings.maxTextureSize > 8192
+  )
+    throw new Error('Maximum texture size must be between 1 and 8192 pixels.');
   if (!['grid', 'horizontal', 'vertical'].includes(settings.layout))
     throw new Error('Choose a supported sheet layout.');
   if (settings.format === 'sheet' || settings.format === 'json')

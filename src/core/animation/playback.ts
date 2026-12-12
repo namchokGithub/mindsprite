@@ -37,8 +37,14 @@ export function animationDuration(
   frameCount: number,
   fps: number,
   mode: LoopMode,
+  durations?: readonly number[],
 ): number {
   validate(frameCount, fps, mode);
+  if (durations)
+    return playbackEntries(frameCount, fps, mode, durations).reduce(
+      (sum, i) => sum + durations[i]!,
+      0,
+    );
   return (cycleLength(frameCount, mode) * 1000) / fps;
 }
 
@@ -52,10 +58,23 @@ export function frameAt(
   frameCount: number,
   fps: number,
   mode: LoopMode,
+  durations?: readonly number[],
 ): PlaybackPosition {
   validate(frameCount, fps, mode);
   if (frameCount === 0) return { index: -1, finished: true };
   const elapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+  if (durations) {
+    const entries = playbackEntries(frameCount, fps, mode, durations);
+    const duration = animationDuration(frameCount, fps, mode, durations);
+    if (mode === 'once' && elapsed >= duration)
+      return { index: frameCount - 1, finished: true };
+    let time = mode === 'once' ? elapsed : elapsed % duration;
+    for (const index of entries) {
+      if (time < durations[index]!) return { index, finished: false };
+      time -= durations[index]!;
+    }
+    return { index: entries.at(-1)!, finished: false };
+  }
   if (mode === 'once') {
     const step = elapsedStep(elapsed, fps);
     return {
@@ -71,4 +90,43 @@ export function frameAt(
     index: step < frameCount ? step : length - step,
     finished: false,
   };
+}
+
+/** Validate optional timing at persistence/import boundaries as well as playback. */
+export function validateDurations(
+  frameCount: number,
+  durations?: readonly number[],
+): void {
+  if (
+    durations !== undefined &&
+    (!Array.isArray(durations) ||
+      durations.length !== frameCount ||
+      Array.from(durations).some(
+        (ms) => !Number.isSafeInteger(ms) || ms < 1 || ms > 60_000,
+      ))
+  )
+    throw new Error(
+      'Frame durations must match the sequence and contain whole milliseconds from 1 to 60000.',
+    );
+}
+function playbackEntries(
+  count: number,
+  fps: number,
+  mode: LoopMode,
+  durations: readonly number[],
+): number[] {
+  validate(count, fps, mode);
+  validateDurations(count, durations);
+  const entries = Array.from({ length: count }, (_, i) => i);
+  if (mode === 'ping-pong') for (let i = count - 2; i > 0; i--) entries.push(i);
+  return entries;
+}
+export function frameStart(
+  index: number,
+  fps: number,
+  durations?: readonly number[],
+): number {
+  return durations
+    ? durations.slice(0, index).reduce((sum, ms) => sum + ms, 0)
+    : (index * 1000) / fps;
 }

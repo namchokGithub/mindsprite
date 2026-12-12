@@ -76,6 +76,7 @@ export function gridRects(
     return { ok: false, error: 'no-cells-fit' };
   }
 
+  if (rows * columns > 4096) return { ok: false, error: 'invalid-count' };
   const rects: Rect[] = [];
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {

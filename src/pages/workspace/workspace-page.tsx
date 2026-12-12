@@ -1,3 +1,7 @@
+import {
+  matchesShortcut,
+  usePreferencesStore,
+} from '@/features/preferences/preferences-store';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useStore } from 'zustand';
@@ -185,15 +189,10 @@ function Workspace({ data }: { data: WorkspaceData }) {
       if (active.current) setExporting(false);
     }
   };
+  const exportBinding = usePreferencesStore((state) => state.shortcuts.export);
   useEffect(() => {
     const exportShortcut = (event: KeyboardEvent) => {
-      if (
-        !(event.ctrlKey || event.metaKey) ||
-        !event.shiftKey ||
-        event.altKey ||
-        event.key.toLowerCase() !== 'e' ||
-        isShortcutBlocked(event)
-      )
+      if (!matchesShortcut(event, exportBinding) || isShortcutBlocked(event))
         return;
       event.preventDefault();
       navigate(`/projects/${project.id}/export`, {
@@ -202,7 +201,7 @@ function Workspace({ data }: { data: WorkspaceData }) {
     };
     window.addEventListener('keydown', exportShortcut);
     return () => window.removeEventListener('keydown', exportShortcut);
-  }, [navigate, project.id, session.frameSelection.ids]);
+  }, [navigate, project.id, session.frameSelection.ids, exportBinding]);
   const complete = (result?: Project) => {
     setAction(null);
     if (!result) navigate('/projects');
@@ -263,6 +262,9 @@ function Workspace({ data }: { data: WorkspaceData }) {
             >
               Export Center
             </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/projects/${project.id}/playground`}>Playground</Link>
           </Button>
           <ProjectMenu
             name={project.name}

@@ -18,6 +18,9 @@ export type Interpolation = 'nearest' | 'smooth';
 export type FrameEdit =
   /** Rectangle relative to the frame as rendered by the preceding edits. */
   | { type: 'crop'; rect: Rect }
+  /** Rectangular erasing and recovery in the current frame's coordinates. */
+  | { type: 'erase'; rect: Rect }
+  | { type: 'restore'; rect: Rect }
   | {
       type: 'resize';
       width: number;
@@ -53,5 +56,7 @@ export interface Frame {
   /** Applied in order; empty means original pixels. */
   edits: FrameEdit[];
   placement: FramePlacement | null;
+  /** Normalized anchor on the final canvas; absent means bottom center. */
+  pivot?: { x: number; y: number } | null;
   createdAt: number;
 }

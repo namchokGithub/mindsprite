@@ -164,6 +164,83 @@ function OffsetForm({
   );
 }
 
+function PivotForm({
+  frame,
+  disabled,
+  onMessage,
+}: {
+  frame: Frame;
+  disabled: boolean;
+  onMessage: (message: string) => void;
+}) {
+  const commands = useFrameCommands();
+  const { selectedFrames } = useFrames();
+  const [x, setX] = useState(String((frame.pivot?.x ?? 0.5) * 100));
+  const [y, setY] = useState(String((frame.pivot?.y ?? 1) * 100));
+  const valid =
+    x.trim() !== '' &&
+    y.trim() !== '' &&
+    Number.isFinite(Number(x)) &&
+    Number.isFinite(Number(y)) &&
+    Number(x) >= 0 &&
+    Number(x) <= 100 &&
+    Number(y) >= 0 &&
+    Number(y) <= 100;
+  const save = (targets: Frame[]) =>
+    commands
+      .update(
+        targets.map((target) => ({
+          id: target.id,
+          pivot: { x: Number(x) / 100, y: Number(y) / 100 },
+        })),
+        'Set pivot',
+      )
+      .then(
+        () => onMessage('Pivot saved.'),
+        (error: unknown) => onMessage(errorText(error)),
+      );
+  return (
+    <div className="grid gap-2" role="group" aria-label="Frame pivot">
+      <div className="flex gap-2">
+        <Field
+          label="Pivot X (%)"
+          value={x}
+          onChange={setX}
+          min={0}
+          max={100}
+          disabled={disabled}
+        />
+        <Field
+          label="Pivot Y (%)"
+          value={y}
+          onChange={setY}
+          min={0}
+          max={100}
+          disabled={disabled}
+        />
+      </div>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={disabled || !valid}
+        onClick={() => void save([frame])}
+      >
+        Set pivot
+      </Button>
+      {selectedFrames.length > 1 && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={disabled || !valid}
+          onClick={() => void save(selectedFrames)}
+        >
+          Set pivot on selected frames
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function ActiveFrame({
   frame,
   index,
@@ -200,6 +277,12 @@ function ActiveFrame({
           {placement ? `${placement.offsetX}, ${placement.offsetY}` : '—'}
         </dd>
       </dl>
+      <PivotForm
+        key={`${frame.id}:${frame.pivot?.x}:${frame.pivot?.y}`}
+        frame={frame}
+        disabled={busy}
+        onMessage={onMessage}
+      />
       <OffsetForm
         key={`${frame.id}:${placement?.offsetX}:${placement?.offsetY}`}
         frame={frame}

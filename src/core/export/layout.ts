@@ -1,3 +1,4 @@
+import type { ExportGroup } from './grouping';
 import { editedSize } from '../image/frame-edit';
 import { validateImageDimensions } from '../image/image-validation';
 import type { Frame } from '../models/frame';
@@ -27,6 +28,27 @@ export function scaledSize(
     height: Math.round(size.height * scale),
   };
   validateImageDimensions(result.width, result.height);
+  return result;
+}
+/** Pad the canvas without resampling frame pixels. */
+export function textureSize(
+  size: { width: number; height: number },
+  settings: ExportSettings,
+) {
+  const result = settings.powerOfTwo
+    ? {
+        width: 2 ** Math.ceil(Math.log2(size.width)),
+        height: 2 ** Math.ceil(Math.log2(size.height)),
+      }
+    : size;
+  validateImageDimensions(result.width, result.height);
+  if (
+    result.width > settings.maxTextureSize ||
+    result.height > settings.maxTextureSize
+  )
+    throw new Error(
+      `Output exceeds the maximum texture size of ${settings.maxTextureSize} pixels. Reduce scale or change the layout.`,
+    );
   return result;
 }
 export function validateFrames(frames: readonly Frame[]): void {
@@ -62,6 +84,7 @@ export interface SheetLayout {
 export function calculateLayout(
   frames: readonly Frame[],
   settings: ExportSettings,
+  groups: ExportGroup[] = [],
 ): SheetLayout {
   validateSettings(settings);
   validateFrames(frames);
@@ -73,6 +96,8 @@ export function calculateLayout(
   if (sizes.some((size) => size.width > cellWidth || size.height > cellHeight))
     throw new Error('Cell dimensions must fit every rendered frame.');
   const count = frames.length;
+  if (groups.length && settings.layout !== 'grid')
+    throw new Error('Action/direction grouping uses the uniform grid layout.');
   const columns =
     settings.layout === 'horizontal'
       ? count
@@ -81,14 +106,25 @@ export function calculateLayout(
         : settings.columns ||
           (settings.rows
             ? Math.ceil(count / settings.rows)
-            : Math.ceil(Math.sqrt(count)));
+            : groups.length
+              ? Math.max(...groups.map((group) => group.indices.length))
+              : Math.ceil(Math.sqrt(count)));
+  const groupSlots = new Map<number, number>();
+  let groupRows = 0;
+  for (const group of groups) {
+    group.indices.forEach((frameIndex, index) =>
+      groupSlots.set(frameIndex, groupRows * columns + index),
+    );
+    groupRows += Math.ceil(group.indices.length / columns);
+  }
+  const neededRows = groups.length ? groupRows : Math.ceil(count / columns);
   const rows =
     settings.layout === 'horizontal'
       ? 1
       : settings.layout === 'vertical'
         ? count
-        : settings.rows || Math.ceil(count / columns);
-  if (columns * rows < count)
+        : settings.rows || neededRows;
+  if (rows < neededRows)
     throw new Error('Rows and columns do not have room for every frame.');
   const unscaled = {
     width:
@@ -100,15 +136,16 @@ export function calculateLayout(
       rows * cellHeight +
       Math.max(0, rows - 1) * settings.spacing,
   };
-  const output = scaledSize(unscaled, settings.scale);
+  const output = textureSize(scaledSize(unscaled, settings.scale), settings);
   const positions = sizes.map((size, index) => {
+    const slot = groupSlots.get(index) ?? index;
     const x =
       settings.padding +
-      (index % columns) * (cellWidth + settings.spacing) +
+      (slot % columns) * (cellWidth + settings.spacing) +
       Math.floor((cellWidth - size.width) / 2);
     const y =
       settings.padding +
-      Math.floor(index / columns) * (cellHeight + settings.spacing) +
+      Math.floor(slot / columns) * (cellHeight + settings.spacing) +
       Math.floor((cellHeight - size.height) / 2);
     // Round both edges, matching the actual destination rectangle in the renderer.
     const left = Math.round(x * settings.scale);

@@ -63,6 +63,7 @@ export function createFrameEditing(
         sourceRect: { ...input.sourceRect },
         edits: input.edits ?? [],
         placement: input.placement ?? null,
+        ...(input.pivot !== undefined ? { pivot: input.pivot } : {}),
         createdAt,
       }));
       await history.execute(
@@ -75,12 +76,13 @@ export function createFrameEditing(
       const frames = await list();
       await history.execute(
         label,
-        patches.map(({ id, sourceRect, edits, placement }) => {
+        patches.map(({ id, sourceRect, edits, placement, pivot }) => {
           const before = byId(frames, id);
           const after: Frame = {
             ...before,
             sourceRect: sourceRect ?? before.sourceRect,
             edits: edits ?? before.edits,
+            ...(pivot !== undefined ? { pivot } : {}),
             placement: placement === undefined ? before.placement : placement,
           };
           return { before, after };

@@ -1,12 +1,15 @@
 import type { ExportRequest } from './export-settings';
-import { calculateLayout, frameSize, scaledSize } from './layout';
+import { groupExportFrames } from './grouping';
+import { calculateLayout, frameSize, scaledSize, textureSize } from './layout';
 import { exportBasename, frameFilename } from './naming';
 
 export function exportMetadata(request: ExportRequest) {
-  const { frames, settings, animation } = request;
+  const grouped = groupExportFrames(request);
+  const { frames } = grouped;
+  const { settings, animation } = request;
   const sheet =
     settings.format === 'sheet' || settings.format === 'json'
-      ? calculateLayout(frames, settings)
+      ? calculateLayout(frames, settings, grouped.groups)
       : null;
   const available = new Set(frames.map((frame) => frame.id));
   const occurrences = new Map<string, number[]>();
@@ -31,6 +34,7 @@ export function exportMetadata(request: ExportRequest) {
       cellWidth: sheet.cellWidth,
       cellHeight: sheet.cellHeight,
     },
+    groups: grouped.groups,
     frames: frames.map((frame, index) => ({
       index,
       filename: frameFilename(settings, index),
@@ -39,12 +43,13 @@ export function exportMetadata(request: ExportRequest) {
       sourceRect: frame.sourceRect,
       edits: frame.edits,
       placement: frame.placement,
+      pivot: frame.pivot ?? null,
       size: sheet
         ? {
             width: sheet.positions[index]!.width,
             height: sheet.positions[index]!.height,
           }
-        : scaledSize(frameSize(frame), settings.scale),
+        : textureSize(scaledSize(frameSize(frame), settings.scale), settings),
       rect: sheet?.positions[index] ?? null,
     })),
     animation:
@@ -55,6 +60,7 @@ export function exportMetadata(request: ExportRequest) {
             direction: animation.direction,
             fps: animation.fps,
             loopMode: animation.loopMode,
+            frameDurationsMs: animation.frameDurationsMs ?? null,
             sequence: animation.frameIds.map((frameId) => ({
               frameId,
               entryIndex:

@@ -2,6 +2,55 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 
+declare const ImageDecoder: {
+  new (options: { data: Uint8Array; type: string }): {
+    tracks: {
+      ready: Promise<void>;
+      selectedTrack: { frameCount: number } | null;
+    };
+    decode(options: { frameIndex: number }): Promise<{ image: VideoFrame }>;
+    close(): void;
+  };
+};
+async function animationFrames(page: Page, bytes: Uint8Array, mime: string) {
+  return page.evaluate(
+    async ({ data, type }) => {
+      const decoder = new ImageDecoder({ data: new Uint8Array(data), type });
+      try {
+        await decoder.tracks.ready;
+        const results = [];
+        for (
+          let index = 0;
+          index < (decoder.tracks.selectedTrack?.frameCount ?? 0);
+          index++
+        ) {
+          const { image } = await decoder.decode({ frameIndex: index });
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = image.displayWidth;
+            canvas.height = image.displayHeight;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Canvas unavailable');
+            context.drawImage(image, 0, 0);
+            results.push({
+              width: canvas.width,
+              height: canvas.height,
+              rgba: Array.from(context.getImageData(2, 2, 1, 1).data),
+              alpha: context.getImageData(0, 0, 1, 1).data[3],
+            });
+          } finally {
+            image.close();
+          }
+        }
+        return results;
+      } finally {
+        decoder.close();
+      }
+    },
+    { data: Array.from(bytes), type: mime },
+  );
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
@@ -69,7 +118,7 @@ async function decoded(
   );
 }
 
-test('exports rendered PNG, sheet, ZIP, JSON and GIF then restores a project without replacing its source', async ({
+test('exports rendered PNG, sheet, ZIP, JSON, GIF, WebP and APNG then restores a project without replacing its source', async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -290,6 +339,39 @@ test('exports rendered PNG, sheet, ZIP, JSON and GIF then restores a project wit
       [255, 0, 0, 255],
     ],
   });
+
+  await format.selectOption('webp');
+  const webp = await generatedDownload(page, 'hero_007.webp');
+  const still = await decoded(page, webp.bytes, 'image/webp', [
+    [0, 0],
+    [4, 4],
+  ]);
+  expect(still).toMatchObject({ width: 16, height: 16 });
+  expect(still.pixels[0]?.[3]).toBe(0);
+  expect(still.pixels[1]?.[0]).toBeGreaterThan(220);
+  expect(still.pixels[1]?.[3]).toBe(255);
+  await format.selectOption('apng');
+  const apng = await generatedDownload(page, 'hero.apng');
+  expect(await animationFrames(page, apng.bytes, 'image/png')).toEqual([
+    { width: 16, height: 16, rgba: [255, 0, 0, 255], alpha: 0 },
+    { width: 16, height: 16, rgba: [0, 255, 0, 255], alpha: 0 },
+  ]);
+  await format.selectOption('animated-webp');
+  const animatedWebp = await generatedDownload(page, 'hero.webp');
+  const webpFrames = await animationFrames(
+    page,
+    animatedWebp.bytes,
+    'image/webp',
+  );
+  expect(webpFrames).toHaveLength(2);
+  expect(
+    webpFrames.map((frame) => [frame.width, frame.height, frame.alpha]),
+  ).toEqual([
+    [16, 16, 0],
+    [16, 16, 0],
+  ]);
+  expect(webpFrames[0]?.rgba[0]).toBeGreaterThan(220);
+  expect(webpFrames[1]?.rgba[1]).toBeGreaterThan(220);
 
   const backupWaiting = page.waitForEvent('download');
   await page

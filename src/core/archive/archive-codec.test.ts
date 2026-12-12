@@ -98,7 +98,13 @@ function zipManifest(
 }
 it('round-trips source bytes, edits, repeated references and layout through stored and deflated archives', async () => {
   const source = archiveFixture();
-  source.frames[0]!.edits = [{ type: 'flip', axis: 'horizontal' }];
+  source.frames[0]!.edits = [
+    { type: 'flip', axis: 'horizontal' },
+    { type: 'erase', rect: { x: 0, y: 0, width: 1, height: 1 } },
+    { type: 'restore', rect: { x: 0, y: 0, width: 1, height: 1 } },
+  ];
+  source.frames[0]!.pivot = { x: 0.25, y: 0.75 };
+  source.animations[0]!.frameDurationsMs = [50, 100];
   for (const archive of [
     await encodeProjectArchive(source),
     zipManifest(source, (value) => value, 6),
@@ -107,6 +113,7 @@ it('round-trips source bytes, edits, repeated references and layout through stor
     expect(result.project).toEqual(source.project);
     expect(result.frames).toEqual(source.frames);
     expect(result.animations[0]!.frameIds).toEqual(['frame', 'frame']);
+    expect(result.animations[0]!.frameDurationsMs).toEqual([50, 100]);
     expect(result.workspace).toEqual(source.workspace);
     expect(new Uint8Array(await result.assets[0]!.blob.arrayBuffer())).toEqual(
       png,
@@ -116,6 +123,14 @@ it('round-trips source bytes, edits, repeated references and layout through stor
 it('rejects schema, references, source dimensions, playback and invalid edit operations', async () => {
   const fixture = archiveFixture();
   const mutations = [
+    (v: ReturnType<typeof archiveManifest>) => ({
+      ...v,
+      frames: [{ ...v.frames[0], pivot: { x: 2, y: 0 } }],
+    }),
+    (v: ReturnType<typeof archiveManifest>) => ({
+      ...v,
+      animations: [{ ...v.animations[0], frameDurationsMs: [100] }],
+    }),
     (v: ReturnType<typeof archiveManifest>) => ({ ...v, version: 99 }),
     (v: ReturnType<typeof archiveManifest>) => ({ ...v, schemaVersion: 99 }),
     (v: ReturnType<typeof archiveManifest>) => ({

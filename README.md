@@ -8,9 +8,9 @@ Import sprite sheets, slice individual frames, refine and align them, organize a
 
 ## Project Status
 
-The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project Management now supports project creation, renaming, duplication, confirmed deletion, search, sorting, recent projects, and default thumbnails. Projects now open in the shared Workspace at `#/projects/:projectId`, with asset management at `#/projects/:projectId/assets`; the Asset Library supports static PNG/JPEG/WebP import, drag/drop, thumbnails, original previews, metadata, rename, duplicate, and confirmed deletion. Workspace provides a Konva preview canvas, zoom/pan, Explorer/Inspector panels, persisted panel layout, and source-size PNG export. M03 adds slicing, image editing, frame alignment and session undo/redo. M04 adds sprite collections, animation timelines, playback and direction management. M05 adds the Export Center, uniform sprite sheets, PNG/GIF/ZIP/JSON output and project backup/restore. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
+M01–M06 roadmap features are implemented locally, including the full Import → Slice → Refine → Organize → Animate → Export workflow and public beta tools. M06 adds the movement Playground, clipboard/GIF import, advanced editing, WebP/APNG exports, offline access, preferences and built-in examples. The package version remains the development version; no v0.5.0 release or public deployment is implied.
 
-The **v0.4.0 roadmap scope** now covers the complete Import → Slice → Refine → Organize → Animate → Export workflow locally. The feature list below describes the MVP implementation for internal testing; large-workload, cross-browser and release verification remain separate work.
+CI and manual GitHub Pages workflows are prepared. Remote execution, repository Pages settings, large-workload benchmarks and full cross-browser release validation remain to be verified.
 
 ## MVP Features
 
@@ -25,13 +25,23 @@ The **v0.4.0 roadmap scope** now covers the complete Import → Slice → Refine
 - Project backup and restore through versioned `.mindsprite` archives
 - IndexedDB persistence with an application-wide limit of 888 MB across all projects, subject to browser quota
 
-Offline support and advanced editing tools are planned for public beta after the MVP. Cloud sync, user accounts, and AI generation services are outside the MVP scope.
+## Public beta tools
+
+- Four-direction WASD Playground with Idle/Walk/Run mapping, speed and custom backgrounds
+- Clipboard image paste and bounded animated GIF import preserving originals and per-entry timing
+- Batch edits/slicing, custom guides, solid-background detection, trim, rectangle erase/restore, pixel color picker, pivots, onion skin, frame padding and animation presets
+- Static WebP, APNG and animated WebP export; power-of-two textures, maximum texture sizes and action/direction grouping
+- Saved export defaults, configurable mode/history/export shortcuts, project context menus and per-project storage management
+- Offline application caching after the first successful production load, responsive panels and original editable walker examples
+- Landing, About, Getting started and GitHub feedback entry points
+
+See [Getting started](docs/GETTING_STARTED.md) for controls, workflow and operation limits. Cloud sync, accounts and AI generation services remain outside scope.
 
 ## Current Asset Import
 
 Open a project, choose **Manage assets**, then use **Choose images** or drop files into its Asset Library. Multiple files are checked and saved individually; a failed image does not roll back successful imports. Import accepts static PNG/JPEG/WebP up to 50 MB per file and 8192 × 8192 pixels. Original bytes are preserved; thumbnails are temporary previews.
 
-Clipboard paste, animated formats, duplicate-image detection, asset folders/tags, and bulk selection/actions are not implemented.
+Use **Paste image** or Ctrl/Cmd+V in the Asset Library. GIF import supports up to 512 frames / 32 million composited pixels and creates PNG sheets plus a timed animation in one transaction; original GIF bytes are retained. Both original and derived images count toward storage. Animated WebP/APNG import, duplicate-image detection and asset folders/tags remain planned.
 
 ## Workspace
 
@@ -47,13 +57,13 @@ After creating frames, choose **Animation** (shortcut **5**). Create a collectio
 
 The timeline reuses frame references: append any collection frame repeatedly, remove entries, or reorder using drag handles (Space, arrow keys, Space with a keyboard). Play/Pause/Stop and Previous/Next control the preview; the shared zoom, pan and background tools affect only the view. Playback pauses when leaving Animation mode or hiding the tab. Animation settings and sequences persist locally; playhead and viewport are session state.
 
-Deleting a collection deletes its animations but keeps source frames. Deleting source frames or removing collection membership removes their sequence entries; frame undo does not restore those entries. Changing the direction set assigns unavailable directions to the first remaining direction. Empty sequences are saved as editable drafts. Individual frame durations remain planned for a later milestone.
+Deleting a collection deletes its animations but keeps source frames. Deleting source frames or removing collection membership removes their sequence entries; frame undo does not restore those entries. Changing the direction set assigns unavailable directions to the first remaining direction. Empty sequences are saved as editable drafts. Each sequence entry can override FPS with a duration of 1–60000 ms. Presets configure Idle/Walk/Run starting settings.
 
 ## Export and Project Backup
 
 Choose **Export Center** in a Workspace (Ctrl/Cmd+Shift+E outside text fields), or open `#/projects/:projectId/export`. Select all project frames, the Workspace selection, or a saved animation. Configure the grid/strip layout, cell dimensions, padding, spacing, scale, filename and background. Zero rows, columns or cell dimensions mean automatic sizing. Frames are centered in cells; cells must fit the rendered frame.
 
-Choose **Generate export**, review the result, then **Download result**. Individual PNG exports the first selected frame; ZIP exports every sequence entry as a numbered PNG plus `metadata.json`. Sheet PNG and JSON use matching layout coordinates. GIF uses the saved animation FPS and Loop/Once/Ping-pong mode, with 256 colors, binary alpha and centisecond timing. PNG outputs preserve alpha when Transparent is selected. Preview images are limited to 1024 px on the longest side; this does not reduce exported dimensions. Export settings are session-only.
+Choose **Generate export**, review the result, then **Download result**. Individual PNG exports the first selected frame; ZIP exports every sequence entry as a numbered PNG plus `metadata.json`. Sheet PNG and JSON use matching layout coordinates. GIF uses the saved animation FPS and Loop/Once/Ping-pong mode, with 256 colors, binary alpha and centisecond timing. PNG outputs preserve alpha when Transparent is selected. Preview images are limited to 1024 px on the longest side; this does not reduce exported dimensions. Use **Save as defaults** to persist export preferences for new sessions.
 
 Use **Backup project** in Export Center to download a versioned `.mindsprite` archive. On **Projects**, choose **Restore project**, inspect the validated summary, then **Restore as new project**. Restore remaps IDs and retains existing projects. Backups include saved original sources, frames/edits, collections, animations and panel layout; recovery drafts, unsaved form changes and undo history are excluded.
 
@@ -69,11 +79,11 @@ Mindsprite is designed to process images, store project data, and generate expor
 - **UI:** Tailwind CSS v4, shadcn/ui, Radix UI, and Lucide React
 - **State and persistence:** Zustand and IndexedDB with Dexie.js
 - **Canvas and processing:** Konva.js, React Konva, native Canvas API, and Web Workers; OffscreenCanvas with fallbacks
-- **Export:** Native Canvas API, gifenc, and fflate
+- **Import and export:** Native Canvas API, gifuct-js, gifenc, and fflate
 - **Testing and tooling:** Vitest, Playwright, ESLint, Prettier, and pnpm
 - **Hosting and CI/CD:** GitHub Pages and GitHub Actions
 
-The React application, routing, UI foundation, Zustand theme state, and development/test tools are installed. IndexedDB/Dexie, Konva/React Konva preview, and native source PNG export are installed. Image editing kernels, pixel/export/archive workers, gifenc 1.0.3 and fflate 0.8.4 are installed. Inter and JetBrains Mono fonts are bundled locally. Hosting serves the static application; asset processing and project storage remain in the user's browser.
+The React application, routing, UI foundation, Zustand theme state, and development/test tools are installed. IndexedDB/Dexie, Konva/React Konva preview, and native source PNG export are installed. Image editing kernels, pixel/export/archive workers, gifenc 1.0.3 and fflate 0.8.4 are installed. gifuct-js 2.1.2 decodes GIF frames in a worker. Native Service Worker/Cache Storage provides offline caching without a PWA dependency. Inter and JetBrains Mono fonts are bundled locally. Hosting serves the static application; asset processing and project storage remain in the user's browser.
 
 ## Development
 
@@ -97,6 +107,7 @@ See [Development Guidelines](docs/DEVELOPMENT.md) for formatting, targeted check
 
 ## Documentation
 
+- [Getting started](docs/GETTING_STARTED.md) — Workflow, shortcuts, offline access and beta limits
 - [Requirements](docs/requirement/REQUIREMENTS.md) — Product scope, technical decisions, architecture, UX, and MVP acceptance criteria
 - [Implementation Plan](docs/requirement/PLAN.md) — Roadmap, milestones, exit criteria, and testing strategy
 - [Design System Colors](docs/design-system/colors.md) — Monochrome Lime palette and theme guidelines

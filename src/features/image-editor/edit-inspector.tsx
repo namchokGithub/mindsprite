@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Lock, Pipette, Unlock } from 'lucide-react';
 import {
   editedSize,
@@ -6,7 +6,11 @@ import {
   type FrameEditIssue,
 } from '@/core/image/frame-edit';
 import type { Frame, FrameEdit } from '@/core/models/frame';
-import { useFrameCommands } from '@/features/workspace/workspace-context';
+import { measureFrames } from '@/features/frame-editor/measure';
+import {
+  usePixelJobs,
+  useFrameCommands,
+} from '@/features/workspace/workspace-context';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 import {
@@ -25,6 +29,8 @@ const KINDS: { kind: EditKind; label: string }[] = [
   { kind: 'rotate', label: 'Rotate' },
   { kind: 'flip', label: 'Flip' },
   { kind: 'remove-background', label: 'Background' },
+  { kind: 'erase', label: 'Eraser' },
+  { kind: 'restore', label: 'Restore' },
 ];
 
 const COLOR_SOURCE = {
@@ -45,6 +51,9 @@ export function EditInspector({
   selected: { frame: Frame; index: number }[];
 }) {
   const commands = useFrameCommands();
+  const pixels = usePixelJobs();
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
   const dispatch = useEditorDispatch();
   const { state, size, ready, edit, issues, identity } = useDraft(frame);
   const [busy, setBusy] = useState(false);
@@ -79,6 +88,42 @@ export function EditInspector({
       ),
     );
   };
+
+  const trim = (targets: Frame[]) =>
+    run('Trim transparent pixels', async () => {
+      controller.current?.abort();
+      const task = new AbortController();
+      controller.current = task;
+      const measured = await measureFrames(pixels, targets, task.signal);
+      if (task.signal.aborted) return;
+      const patches = measured.flatMap((item, i) => {
+        const bounds = item.bounds;
+        const target = targets[i]!;
+        if (
+          !bounds ||
+          (bounds.x === 0 &&
+            bounds.y === 0 &&
+            bounds.width === item.width &&
+            bounds.height === item.height)
+        )
+          return [];
+        return [
+          {
+            id: target.id,
+            edits: [...target.edits, { type: 'crop' as const, rect: bounds }],
+            placement: target.placement
+              ? {
+                  ...target.placement,
+                  offsetX: target.placement.offsetX + bounds.x,
+                  offsetY: target.placement.offsetY + bounds.y,
+                }
+              : null,
+          },
+        ];
+      });
+      if (patches.length)
+        await commands.update(patches, 'Trim transparent pixels');
+    });
 
   const blocked = selected.filter(
     ({ frame: target }) =>
@@ -120,6 +165,29 @@ export function EditInspector({
       </div>
 
       <EditControls edit={edit} issues={issues} />
+      <div className="grid gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy || !ready}
+          onClick={() => void trim([frame])}
+        >
+          Trim transparent pixels
+        </Button>
+        {selected.length > 1 && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || !ready}
+            onClick={() => void trim(selected.map((item) => item.frame))}
+          >
+            Trim {selected.length} selected frames
+          </Button>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Trim keeps fully transparent frames unchanged.
+        </p>
+      </div>
 
       <p className="min-h-5 text-xs text-muted-foreground" aria-live="polite">
         {state.preview.status === 'rendering'
@@ -214,6 +282,8 @@ function EditControls({
   issues: FrameEditIssue[];
 }) {
   switch (edit.type) {
+    case 'erase':
+    case 'restore':
     case 'crop':
       return <CropControls edit={edit} issues={issues} />;
     case 'resize':
@@ -306,7 +376,7 @@ function CropControls({
   edit,
   issues,
 }: {
-  edit: EditOf<'crop'>;
+  edit: EditOf<'crop'> | EditOf<'erase'> | EditOf<'restore'>;
   issues: FrameEditIssue[];
 }) {
   const dispatch = useEditorDispatch();
@@ -336,7 +406,8 @@ function CropControls({
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
-        Or drag on the canvas to draw the crop.
+        Drag on the canvas to mark a rectangle, then Apply. Eraser clears alpha;
+        Restore recovers erased pixels while preserving other edits.
       </p>
       <Issues issues={issues} />
     </div>

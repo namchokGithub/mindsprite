@@ -56,7 +56,7 @@ export function Toolbar() {
       onClick={toggleGhost}
     >
       <Layers2 aria-hidden="true" />
-      Ghost
+      Onion skin
     </Button>
   );
 }
@@ -132,8 +132,8 @@ function FrameCanvas({
             strokeScaleEnabled={false}
           />
           <Circle
-            x={size.width / 2}
-            y={size.height}
+            x={size.width * (frame.pivot?.x ?? 0.5)}
+            y={size.height * (frame.pivot?.y ?? 1)}
             radius={4 / scale}
             fill={cssColor('--editor-pivot')}
           />

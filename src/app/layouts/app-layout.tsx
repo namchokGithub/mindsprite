@@ -1,17 +1,29 @@
 import { useEffect, useRef } from 'react';
-import { Boxes, HardDrive, House, Settings2, ShieldCheck } from 'lucide-react';
+import {
+  Boxes,
+  HardDrive,
+  House,
+  Settings2,
+  ShieldCheck,
+  BookOpen,
+  Info,
+} from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { StorageStatus } from '@/features/storage/storage-status';
+import { useOffline } from '@/features/offline/offline-store';
 import { cn } from '@/shared/lib/utils';
 
 const navigation = [
   { to: '/', label: 'Overview', icon: House },
   { to: '/projects', label: 'Projects', icon: Boxes },
-  { to: '/settings', label: 'Appearance', icon: Settings2 },
+  { to: '/settings', label: 'Settings', icon: Settings2 },
+  { to: '/getting-started', label: 'Getting started', icon: BookOpen },
+  { to: '/about', label: 'About', icon: Info },
   { to: '/settings/storage', label: 'Storage', icon: HardDrive },
 ];
 
 export function AppLayout() {
+  const offlineStatus = useOffline((state) => state.status);
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const previousPath = useRef(pathname);
@@ -46,9 +58,7 @@ export function AppLayout() {
           />
           <span>Mindsprite</span>
         </NavLink>
-        <span className="version">
-          v0.0.1 <span className="hidden sm:inline">/ Foundation</span>
-        </span>
+        <span className="version">Public beta</span>
       </header>
       <aside className="app-sidebar">
         <nav
@@ -82,7 +92,11 @@ export function AppLayout() {
         <Outlet />
       </main>
       <footer className="app-footer">
-        <span className="hidden sm:inline">Slice. Animate. Export.</span>
+        <span className="hidden sm:inline" title={offlineStatus}>
+          {offlineStatus.startsWith('Ready')
+            ? 'Offline ready'
+            : 'Slice. Animate. Export.'}
+        </span>
         <StorageStatus />
       </footer>
     </div>

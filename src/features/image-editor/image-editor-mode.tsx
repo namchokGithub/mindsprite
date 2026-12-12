@@ -44,7 +44,10 @@ function useActiveFrameSync() {
     });
     const controller = new AbortController();
     void pixels
-      .renderFrame(activeFrame, { signal: controller.signal })
+      .renderFrame(
+        { ...activeFrame, placement: null },
+        { signal: controller.signal },
+      )
       .then((result) => {
         if (controller.signal.aborted || result.status !== 'done') return;
         try {

@@ -414,7 +414,7 @@ Current Asset Management import guards enforce the proposed 50 MB per-file and 8
 | Package Manager       | pnpm                          |
 | Deployment            | GitHub Pages                  |
 | CI/CD                 | GitHub Actions                |
-| Offline Support       | vite-plugin-pwa (Planned, Public Beta) |
+| Offline Support       | Native Service Worker + Cache Storage (M06; installable PWA remains planned) |
 
 ## Rendering Engine — ส่วนสำคัญที่สุด
 

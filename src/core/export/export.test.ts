@@ -150,3 +150,49 @@ it('metadata dimensions match rounded destination edges at fractional scales', (
   });
   expect(metadata.frames[0]?.size).toEqual({ width: 1, height: 1 });
 });
+
+it('pads power-of-two textures, enforces their final maximum and groups rows without dropping shared frames', async () => {
+  const { groupExportFrames } = await import('./grouping');
+  const { textureSize } = await import('./layout');
+  expect(
+    textureSize({ width: 17, height: 9 }, { ...defaults, powerOfTwo: true }),
+  ).toEqual({ width: 32, height: 16 });
+  expect(() =>
+    textureSize(
+      { width: 17, height: 9 },
+      { ...defaults, powerOfTwo: true, maxTextureSize: 24 },
+    ),
+  ).toThrow('maximum texture');
+  const animations = ['walk', 'idle'].map((action, index) => ({
+    id: action,
+    projectId: 'p',
+    collectionId: 'c',
+    name: action,
+    action,
+    direction: 'south',
+    fps: 12,
+    loopMode: 'loop' as const,
+    frameIds: index === 0 ? ['a', 'b'] : ['a'],
+    revision: 1,
+  }));
+  const request = {
+    frames: [second, first, first],
+    assets: [],
+    animations,
+    settings: { ...defaults, groupByActionDirection: true, powerOfTwo: true },
+  };
+  const grouped = groupExportFrames(request);
+  expect(grouped.frames.map((frame) => frame.id)).toEqual(['a', 'a', 'b']);
+  expect(grouped.groups).toEqual([
+    { action: 'idle', direction: 'south', indices: [0, 1] },
+    { action: 'walk', direction: 'south', indices: [2] },
+  ]);
+  const layout = calculateLayout(
+    grouped.frames,
+    request.settings,
+    grouped.groups,
+  );
+  expect(layout).toMatchObject({ width: 16, height: 16, columns: 2, rows: 2 });
+  expect(layout.positions[2]?.y).toBe(8);
+  expect(exportMetadata(request).groups).toEqual(grouped.groups);
+});

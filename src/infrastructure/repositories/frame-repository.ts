@@ -13,10 +13,10 @@ import {
 } from './storage-ledger';
 
 export type FrameInput = Pick<Frame, 'sourceAssetId' | 'sourceRect'> &
-  Partial<Pick<Frame, 'edits' | 'placement'>>;
+  Partial<Pick<Frame, 'edits' | 'placement' | 'pivot'>>;
 
 export type FramePatch = Pick<Frame, 'id'> &
-  Partial<Pick<Frame, 'sourceRect' | 'edits' | 'placement'>>;
+  Partial<Pick<Frame, 'sourceRect' | 'edits' | 'placement' | 'pivot'>>;
 
 /** The persisted fields only, in a fixed shape. */
 function frameData(frame: Frame): Frame {
@@ -29,11 +29,13 @@ function frameData(frame: Frame): Frame {
     sourceRect: { x, y, width, height },
     edits: frame.edits,
     placement: frame.placement,
+    ...(frame.pivot !== undefined ? { pivot: frame.pivot } : {}),
     createdAt: frame.createdAt,
   };
 }
 
 function storeFrame(frame: Frame): Stored<Frame> {
+  validatePivot(frame.pivot);
   const data = frameData(frame);
   return { ...data, bytes: metadataBytes(data) };
 }
@@ -84,6 +86,19 @@ function validatePlacement(placement: FramePlacement | null): void {
     )
   )
     throw new Error('Invalid frame placement.');
+}
+
+function validatePivot(pivot: Frame['pivot']): void {
+  if (
+    pivot != null &&
+    (!Number.isFinite(pivot.x) ||
+      !Number.isFinite(pivot.y) ||
+      pivot.x < 0 ||
+      pivot.x > 1 ||
+      pivot.y < 0 ||
+      pivot.y > 1)
+  )
+    throw new Error('Pivot coordinates must be between 0 and 1.');
 }
 
 /** Rejects frames that do not fit inside a source asset of this project. */
@@ -251,6 +266,7 @@ export class FrameRepository {
           sourceRect: input.sourceRect,
           edits: input.edits ?? [],
           placement,
+          ...(input.pivot !== undefined ? { pivot: input.pivot } : {}),
           createdAt,
         });
         rows.push(row);
@@ -288,6 +304,7 @@ export class FrameRepository {
           ...frame,
           sourceRect,
           edits: change.edits ?? frame.edits,
+          ...(change.pivot !== undefined ? { pivot: change.pivot } : {}),
           placement,
         });
         await this.db.frames.put(row);

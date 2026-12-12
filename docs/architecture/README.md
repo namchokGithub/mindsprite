@@ -1,6 +1,6 @@
 # Mindsprite Architecture
 
-## Current implementation (M01–M05)
+## Current implementation (M01–M06)
 
 Mindsprite is a static React application built with Vite and TypeScript. It has no backend. The foundation provides an application shell, route navigation, shared UI primitives, design tokens, and theme preferences. The M02 storage foundation adds repositories, quotas, usage UI, and metadata autosave/recovery services. Project Management provides a dashboard and project detail routes. Asset Management adds validated static image import, thumbnail/preview UI, and source asset operations. The M02 Workspace adds a Konva preview canvas, Explorer/Inspector panels, viewport controls, project-scoped panel layout persistence, and original-size PNG export.
 
@@ -11,7 +11,7 @@ src/
     providers/     Theme synchronization and Zustand preference store
     router/        Route composition and missing-page fallback
   pages/
-    home/          Overview and planned workflow
+    home/          Landing and current workflow
     projects/      Dashboard and asset management/details
     workspace/     Shared source-image preview workspace
     settings/      Working appearance preferences
@@ -118,7 +118,7 @@ The initial guards are 50,000,000 bytes per non-empty file, 8192 px per side, an
 
 Each import is a separate budgeted transaction. Failed files are reported without discarding successful ones. Stop/unmount aborts subsequent work, but cannot undo a transaction already started. No file is uploaded. Rename changes display metadata only; duplicate creates a new source ID with the original Blob; delete requires confirmation and affects only that project/asset. Mutations update project `updatedAt` and ledger accounting atomically while leaving the independent name-draft revision unchanged. Asset rename/delete check the expected name to reject stale dialogs. Asset delete also deletes frames that reference the asset; asset duplicate does not copy frames.
 
-Asset Management itself introduced no schema or dependency changes; the subsequent Workspace step adds schema v2 and Konva dependencies. Clipboard import, animated formats, folders/tags, duplicate-image detection, bulk selection/actions, persistent thumbnail caching, large-image performance benchmarks, and Firefox/Safari verification are not completed by this step.
+Asset Management itself introduced no schema or dependency changes; the subsequent Workspace step adds schema v2 and Konva dependencies. M06 adds clipboard and GIF import (below). Animated WebP/APNG import, folders/tags, duplicate-image detection, persistent thumbnail caching, large-image performance benchmarks and Firefox/Safari verification remain planned or unverified.
 
 ## Workspace
 
@@ -166,7 +166,7 @@ The Workspace Animation mode shares zoom/pan/background controls and replaces th
 
 ## Export system (M05)
 
-The project-scoped `#/projects/:projectId/export` route loads a consistent read-only IndexedDB snapshot. The Workspace link carries selected frame IDs; users can choose all frames or one saved animation, including repeated sequence entries. Export settings are session-only. Operations capture their snapshot/settings; later edits do not mutate generated files. The last completed result stays available with a notice when settings or source data change. Source-size **Export PNG** remains a separate Workspace action.
+The project-scoped `#/projects/:projectId/export` route loads a consistent read-only IndexedDB snapshot. The Workspace link carries selected frame IDs; users can choose all frames or one saved animation, including repeated sequence entries. Export settings initialize from validated browser preferences and can be saved as defaults. Operations capture their snapshot/settings; later edits do not mutate generated files. The last completed result stays available with a notice when settings or source data change. Source-size **Export PNG** remains a separate Workspace action.
 
 `core/export/` defines the `ExportAdapter` contract, settings, deterministic grid/strip layout, naming, GIF sequence/timing and JSON metadata. Rows/columns/cell size zero means auto; explicit rows/columns must contain the selection, and cells must fit every edited/placed frame. Frames are centered in their cells. Scale rounds destination edges; metadata uses those exact output rectangles. `infrastructure/export/` renders through the existing pixel worker/cache and native Canvas, without viewport transforms or display DPI. Short-lived canvases and workers are released in failure/cancellation paths. Previews cap their longest side at 1024 px independently of output resolution.
 
@@ -192,6 +192,22 @@ Archive limits: 256 MB compressed and expanded, 8 MB manifest, 4096 ZIP files (i
 
 Restore is an explicit new-project operation: show the validated summary, then assign fresh project/asset/frame/collection/animation IDs and remap every reference. The name gets a `(restored)` suffix; existing projects are never overwritten. All rows, optional panel layout and exact UTF-8 metadata/Blob usage are written by one `budgetedWriter` transaction. Validation, quota, write or cancellation failure rolls back the whole import. The abort listener remains attached to the active transaction until its commit settles. Recovery drafts, session history, theme and uncommitted form changes are excluded from backups.
 
+## Public beta extensions (M06)
+
+No database migration is needed. Frames add optional normalized `pivot: {x,y}` (default bottom center) and rectangle erase/restore edits. An unerased baseline follows geometry and color operations so restore removes eraser effects without reviving a removed background. Animation `frameDurationsMs` is optional and aligned with sequence entries, not frame IDs; values are whole milliseconds from 1 to 60000. Reorder, duplicate and reference pruning keep timing aligned. Legacy records use FPS timing. Repositories, history and archive validation preserve the new data; version-1 archives accept both old and new records.
+
+Guide slicing creates reading-order rectangles from sorted unique pixel cuts. Grid/Guides/Auto batches prepare sequentially with progress/cancellation, then create frames in one history transaction. Total regions are capped at 4096 before commit. Solid-background auto detection uses opaque-corner consensus and tolerance for segmentation, without changing source pixels. Trim uses measured alpha bounds and leaves wholly transparent frames unchanged. Multiselect, padding and previous-frame ghost rendering are reused by the beta tools.
+
+GIF import uses approved gifuct-js 2.1.2 in a dedicated worker. Block preflight bounds dimensions, frame count (512) and cumulative full-canvas work (32 million pixels) before decompression. The compositor handles transparency and disposal 2/3. It packs full rendered frames into PNG sheets using the shared pure PNG encoder. Original GIF, derived sources, frames, collection and timed animation commit atomically through the existing ledger; cancellation/quota failures roll back. Derived PNGs are capped at 50 MB each / 128 MB combined. Archive validation accepts bounded original GIF sources as well as static images. Clipboard APIs run only on user action and have paste/file-input fallbacks.
+
+The lazy Playground route renders with the existing bounded pixel jobs and deterministic sampler. Focused WASD input chooses the last pressed held direction; Shift doubles configured movement speed and selects Run instead of Walk. Key release selects Idle. Movement deltas cap at 100 ms; blur/visibility changes clear held input. Normalized pivots anchor drawing. Mappings, background and movement controls are session state; no image buffers enter global stores. Unassigned actions display the anchor with a clear message.
+
+Export adds native Canvas WebP (unsupported encoders are rejected), worker APNG using existing fflate zlib compression, and animated WebP RIFF multiplexing of native encoded frame chunks. APNG/WebP preserve alpha and per-entry timing; Once uses one play, Loop/Ping-pong repeat. Power-of-two adds empty canvas space without resampling; the configured maximum rejects oversized textures. Project-frame action/direction groups occupy separate grid rows; shared frames belong to the first action/direction alphabetically and metadata records groups. Saved animation sequences retain their explicit order.
+
+`features/preferences/` stores validated UI preferences in localStorage, separate from project data and backups. Mode/history/export bindings are unique and reject reserved browser/context controls; existing text/IME/dialog guards apply. Blocked storage leaves session preferences usable and reports that they were not saved. Project context menus reuse the existing confirmed dialogs. Storage-by-project sums persisted counters within a consistent read transaction; deletion uses the established cascade path. Procedural examples restore through the same validated atomic repository boundary as user backups.
+
+`scripts/offline-plugin.ts` generates a versioned Service Worker precache from all built chunks/workers/fonts and public assets. It supports the repository subpath through relative registration/scope URLs. Cache versions include build content, public bytes and cache implementation. Installation must finish before offline readiness; failed installation removes only the new cache. Same-origin build-owned requests ignore server `Vary` when matching their exact static URLs (module imports can send an Origin header absent during precaching). Navigation tries network, then cached index. No user images, project records or external URLs enter this cache. Updates wait for explicit activation in Settings; cache cleanup keeps the active build, and project IndexedDB data is untouched. HTTPS/localhost and native Service Worker/Cache Storage support are required. Development mode skips registration.
+
 ## Verification boundaries
 
-Vitest covers theme persistence, invalid preferences, and storage failures. Playwright covers navigation, refresh recovery, and theme persistence/system synchronization against a production preview using Chromium. Fifteen targeted tests with fake-indexeddb cover storage/recovery and project/asset mutation integrity, plus two focused header-validation tests and two viewport math tests, and an isolated Chromium run checked the real IndexedDB/Blob and clear-data UI flows. The targeted Workspace Playwright regression verifies exported PNG dimensions, transparent pixels and colors at DPI 2 after pan/zoom, plus restored panel layout. These checks do not certify future processing engines, real disk-exhaustion behavior, accessibility compliance, or Firefox/Safari support. No processing performance targets have been validated yet.
+Vitest covers theme persistence, invalid preferences, and storage failures. Playwright covers navigation, refresh recovery, and theme persistence/system synchronization against a production preview using Chromium. Fifteen targeted tests with fake-indexeddb cover storage/recovery and project/asset mutation integrity, plus two focused header-validation tests and two viewport math tests, and an isolated Chromium run checked the real IndexedDB/Blob and clear-data UI flows. The targeted Workspace Playwright regression verifies exported PNG dimensions, transparent pixels and colors at DPI 2 after pan/zoom, plus restored panel layout. M06 targeted checks cover advanced editing, timing, GIF disposal/import, animated codecs, movement, preferences and offline example-to-export flows. These checks do not certify real disk-exhaustion behavior, accessibility compliance, or Firefox/Safari support. No processing performance targets have been validated yet.

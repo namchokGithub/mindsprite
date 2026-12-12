@@ -19,6 +19,8 @@ export interface SpriteAnimation {
   direction: string;
   fps: number;
   loopMode: LoopMode;
+  /** Per-entry durations in milliseconds; absent uses 1000 / fps. */
+  frameDurationsMs?: number[];
   /** Ordered references; repeated frames are intentional. Empty means a draft. */
   frameIds: string[];
   revision: number;

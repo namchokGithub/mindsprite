@@ -33,6 +33,8 @@ export function editedSize(size: Size, edits: readonly FrameEdit[]): Size {
         return edit.quarterTurns === 2
           ? current
           : { width: current.height, height: current.width };
+      case 'erase':
+      case 'restore':
       case 'flip':
       case 'remove-background':
         return current;
@@ -60,6 +62,8 @@ export function validateFrameEdit(
       fail(field, `${label(field)} must be a whole number of at least 1.`);
   };
   switch (edit.type) {
+    case 'erase':
+    case 'restore':
     case 'crop': {
       const { x, y, width, height } = edit.rect;
       if (!isInt(x) || x < 0) fail('x', 'X must be a whole number ≥ 0.');

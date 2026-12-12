@@ -1,6 +1,8 @@
+import { validateDurations } from '../animation/playback';
 import type { SpriteAnimation, SpriteCollection } from '../models/animation';
 import type { Frame, FrameEdit, Rect } from '../models/frame';
 import type { Project, SourceAsset } from '../models/project';
+import { inspectGif } from '../image/gif';
 import { editedSize, validateFrameEdit } from '../image/frame-edit';
 import {
   inspectImageBlob,
@@ -81,7 +83,9 @@ function edit(value: unknown): FrameEdit {
   const v = record(value);
   switch (v.type) {
     case 'crop':
-      return { type: 'crop', rect: rectangle(v.rect) };
+    case 'erase':
+    case 'restore':
+      return { type: v.type, rect: rectangle(v.rect) };
     case 'resize': {
       if (v.interpolation !== 'nearest' && v.interpolation !== 'smooth')
         throw new Error('Invalid archive interpolation.');
@@ -166,7 +170,13 @@ export async function parseManifest(
     const width = integer(v.width, 1);
     const height = integer(v.height, 1);
     validateImageDimensions(width, height);
-    const header = await inspectImageBlob(blob);
+    const header =
+      blob.type === 'image/gif'
+        ? {
+            ...inspectGif(new Uint8Array(await blob.arrayBuffer())),
+            type: 'image/gif',
+          }
+        : await inspectImageBlob(blob);
     if (!(
       (header.width === width && header.height === height) ||
       (type === 'image/jpeg' &&
@@ -222,6 +232,22 @@ export async function parseManifest(
         };
         validateImageDimensions(placement.canvasWidth, placement.canvasHeight);
       }
+      let pivot: Frame['pivot'];
+      if (v.pivot !== undefined && v.pivot !== null) {
+        const anchor = record(v.pivot);
+        if (
+          typeof anchor.x !== 'number' ||
+          typeof anchor.y !== 'number' ||
+          !Number.isFinite(anchor.x) ||
+          !Number.isFinite(anchor.y) ||
+          anchor.x < 0 ||
+          anchor.x > 1 ||
+          anchor.y < 0 ||
+          anchor.y > 1
+        )
+          throw new Error('Invalid archive pivot.');
+        pivot = { x: anchor.x, y: anchor.y };
+      } else if (v.pivot === null) pivot = null;
       return {
         id: text(v.id),
         projectId,
@@ -230,6 +256,7 @@ export async function parseManifest(
         sourceRect,
         edits,
         placement,
+        ...(pivot !== undefined ? { pivot } : {}),
         createdAt: integer(v.createdAt),
       };
     })
@@ -291,6 +318,11 @@ export async function parseManifest(
       v.loopMode !== 'ping-pong'
     )
       throw new Error('Invalid archive playback mode.');
+    const durations =
+      v.frameDurationsMs === undefined
+        ? undefined
+        : list(v.frameDurationsMs).map((ms) => integer(ms, 1));
+    validateDurations(refs.length, durations);
     return {
       id: text(v.id),
       projectId,
@@ -301,6 +333,7 @@ export async function parseManifest(
       fps: v.fps,
       loopMode: v.loopMode,
       frameIds: refs,
+      ...(durations ? { frameDurationsMs: durations } : {}),
       revision: integer(v.revision),
     };
   });

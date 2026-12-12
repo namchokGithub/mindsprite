@@ -355,57 +355,59 @@ Exit Criteria:
 
 #### Animation Playground
 
-- [ ] WASD Movement
-- [ ] Four-direction Movement
-- [ ] Idle / Walk / Run Switching
-- [ ] Movement Speed Configuration
-- [ ] Custom Preview Background
+- [x] WASD Movement
+- [x] Four-direction Movement
+- [x] Idle / Walk / Run Switching
+- [x] Movement Speed Configuration
+- [x] Custom Preview Background
 
 #### Advanced Import
 
-- [ ] Paste Image from Clipboard
-- [ ] Animated GIF Import
+- [x] Paste Image from Clipboard
+- [x] Animated GIF Import
 
 #### Advanced Editing
 
-- [ ] Batch Operations
-- [ ] Multi-select Frames
-- [ ] Onion Skin
-- [ ] Custom Pivot Point
-- [ ] Transparent Area Trimming
-- [ ] Color Picker
-- [ ] Eraser Tool
-- [ ] Restore Erased Pixels
-- [ ] Per-frame Animation Duration
-- [ ] Custom Horizontal / Vertical Slice Guides
-- [ ] Auto-detect Solid Background
-- [ ] Batch Slicing
-- [ ] Frame Padding
-- [ ] Animation Presets
+- [x] Batch Operations
+- [x] Multi-select Frames
+- [x] Onion Skin
+- [x] Custom Pivot Point
+- [x] Transparent Area Trimming
+- [x] Color Picker
+- [x] Eraser Tool
+- [x] Restore Erased Pixels
+- [x] Per-frame Animation Duration
+- [x] Custom Horizontal / Vertical Slice Guides
+- [x] Auto-detect Solid Background
+- [x] Batch Slicing
+- [x] Frame Padding
+- [x] Animation Presets
 
 #### Advanced Export
 
-- [ ] WebP Export
-- [ ] APNG Export
-- [ ] Animated WebP Export
-- [ ] Power-of-two Texture Dimensions
-- [ ] Maximum Texture Size Configuration
-- [ ] Group Frames by Action and Direction
+- [x] WebP Export
+- [x] APNG Export
+- [x] Animated WebP Export
+- [x] Power-of-two Texture Dimensions
+- [x] Maximum Texture Size Configuration
+- [x] Group Frames by Action and Direction
 
 #### Application Experience
 
-- [ ] Keyboard Shortcuts
-- [ ] Keyboard Shortcut Settings
-- [ ] Context Menus
-- [ ] Settings Page
-- [ ] Storage Management UI
-- [ ] Default Export Preferences
-- [ ] Offline Support
-- [ ] Responsive Layout
-- [ ] Example Projects
-- [ ] Landing Page
-- [ ] About Page
-- [ ] Getting Started Documentation
+- [x] Keyboard Shortcuts
+- [x] Keyboard Shortcut Settings
+- [x] Context Menus
+- [x] Settings Page
+- [x] Storage Management UI
+- [x] Default Export Preferences
+- [x] Offline Support
+- [x] Responsive Layout
+- [x] Example Projects
+- [x] Landing Page
+- [x] About Page
+- [x] Getting Started Documentation
+
+Implementation notes (local verification): native offline caching replaces the proposed PWA plugin; gifuct-js 2.1.2 is the approved GIF decoder. Erase/restore use rectangles; see [Getting started](../GETTING_STARTED.md) for limits. Public deployment, large-workload and full browser-matrix verification remain pending; checked items represent implemented features, not a published release.
 
 Exit Criteria:
 

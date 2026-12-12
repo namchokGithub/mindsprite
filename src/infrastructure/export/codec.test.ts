@@ -72,3 +72,17 @@ it('encodes transparent frames with correct dimensions, duration and disposal', 
   loop.frame(new Uint8ClampedArray([0, 255, 0, 255]));
   expect(new TextDecoder().decode(loop.finish())).toContain('NETSCAPE2.0');
 });
+
+it('quantizes saved per-entry durations cumulatively and rejects invalid timing', () => {
+  const codec = createGifCodec(1, 1, 12, false);
+  const pixels = new Uint8ClampedArray([255, 0, 0, 255]);
+  codec.frame(pixels, 125);
+  codec.frame(pixels, 275);
+  codec.frame(pixels, 100);
+  expect(
+    blocks(codec.finish()).controls.map((control) => control.delay),
+  ).toEqual([130, 270, 100]);
+  expect(() => createGifCodec(1, 1, 12, false).frame(pixels, NaN)).toThrow(
+    'duration',
+  );
+});

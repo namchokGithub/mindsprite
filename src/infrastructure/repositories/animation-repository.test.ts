@@ -266,3 +266,42 @@ it('rolls back sequence, collection cascades and recency on budget or quota erro
   expect(await projects.getProject(project.id)).toEqual(previousProject);
   await expectLedger();
 });
+
+it('persists pivots and custom entry durations through duplication and reference pruning with exact accounting', async () => {
+  const { project, rows, collection, animation } = await fixture();
+  await frames.updateFrames(project.id, [
+    { id: rows[0]!.id, pivot: { x: 0.25, y: 0.75 } },
+  ]);
+  await expect(
+    frames.updateFrames(project.id, [
+      { id: rows[0]!.id, pivot: { x: 2, y: 0 } },
+    ]),
+  ).rejects.toThrow('Pivot');
+  const saved = await animations.saveAnimation(project.id, {
+    ...animation,
+    frameDurationsMs: [50, 100, 200],
+  });
+  await expect(
+    animations.saveAnimation(project.id, { ...saved, frameDurationsMs: [50] }),
+  ).rejects.toThrow('durations');
+  const copy = await projects.duplicateProject(project.id, 'Copy');
+  expect((await frames.listFrames(copy.id))[0]!.pivot).toEqual({
+    x: 0.25,
+    y: 0.75,
+  });
+  expect(
+    (await animations.listAnimations(copy.id))[0]!.frameDurationsMs,
+  ).toEqual([50, 100, 200]);
+  await animations.saveCollection(project.id, {
+    ...collection,
+    frameIds: [rows[0]!.id],
+  });
+  expect(
+    (await animations.listAnimations(project.id))[0]!.frameDurationsMs,
+  ).toEqual([50, 200]);
+  await frames.deleteFrames(project.id, [rows[0]!.id]);
+  expect(
+    (await animations.listAnimations(project.id))[0]!.frameDurationsMs,
+  ).toEqual([]);
+  await expectLedger();
+});

@@ -8,6 +8,7 @@ import {
   type ExportFormat,
   type ExportSettings,
 } from '@/core/export/export-settings';
+import { usePreferencesStore } from '@/features/preferences/preferences-store';
 import { storageDatabase } from '@/features/storage/storage';
 import { useProjectQuery } from '@/features/projects/use-project-query';
 import { useExportTask } from '@/features/export/use-export-task';
@@ -25,6 +26,9 @@ const formats: { id: ExportFormat; label: string }[] = [
   { id: 'sheet', label: 'Sprite sheet PNG' },
   { id: 'png', label: 'Individual PNG (first frame)' },
   { id: 'gif', label: 'Animated GIF' },
+  { id: 'webp', label: 'Individual WebP (first frame)' },
+  { id: 'apng', label: 'Animated PNG (APNG)' },
+  { id: 'animated-webp', label: 'Animated WebP' },
   { id: 'zip', label: 'ZIP of PNG frames + JSON' },
   { id: 'json', label: 'JSON metadata' },
 ];
@@ -167,10 +171,12 @@ function ExportResult({ blob, filename }: { blob: Blob; filename: string }) {
       <p className="font-mono text-xs break-all text-muted-foreground">
         {filename} · {(blob.size / 1024).toFixed(1)} KB
       </p>
-      {blob.type === 'image/gif' && (
+      {(blob.type === 'image/gif' ||
+        blob.type === 'image/apng' ||
+        blob.type === 'image/webp') && (
         <img
           src={url}
-          alt="Encoded GIF preview"
+          alt="Encoded image preview"
           className="max-h-64 max-w-full [image-rendering:pixelated]"
         />
       )}
@@ -210,9 +216,19 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
     () => selectedFromState(location.state),
     [location.state],
   );
-  const [scope, setScope] = useState(initialIds.length ? 'selected' : 'all');
+  const [scope, setScope] = useState(() =>
+    ['gif', 'apng', 'animated-webp'].includes(
+      usePreferencesStore.getState().exportDefaults.format,
+    ) && snapshot.animations[0]
+      ? `animation:${snapshot.animations[0].id}`
+      : initialIds.length
+        ? 'selected'
+        : 'all',
+  );
+  const [defaultsMessage, setDefaultsMessage] = useState('');
   const [settings, setSettings] = useState<ExportSettings>(() => ({
     ...DEFAULT_EXPORT_SETTINGS,
+    ...usePreferencesStore.getState().exportDefaults,
     name: snapshot.project.name.slice(0, 120),
   }));
   const [result, setResult] = useState<{
@@ -239,10 +255,17 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
     return snapshot.frames;
   }, [animation, snapshot.frames, scope, initialIds]);
   const params = useMemo<ExportParams>(
-    () => ({ frames, assets: snapshot.assets, animation, settings }),
-    [frames, snapshot.assets, animation, settings],
+    () => ({
+      frames,
+      assets: snapshot.assets,
+      animation,
+      animations: snapshot.animations,
+      settings,
+    }),
+    [frames, snapshot.assets, snapshot.animations, animation, settings],
   );
   const sheet = settings.format === 'sheet' || settings.format === 'json';
+  const animated = ['gif', 'apng', 'animated-webp'].includes(settings.format);
   let validation = '';
   let dimensions = '';
   let outputFiles = 0;
@@ -256,9 +279,9 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
       throw new Error(
         'Create or select frames before exporting. Project backup is still available.',
       );
-    if (settings.format === 'gif' && !animation)
+    if (animated && !animation)
       throw new Error(
-        'Choose an animation to export GIF timing and playback mode.',
+        'Choose an animation to export timing and playback mode.',
       );
     if (animation && frames.length !== animation.frameIds.length)
       throw new Error(
@@ -287,7 +310,8 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
       | 'spacing'
       | 'startNumber'
       | 'digits'
-      | 'scale',
+      | 'scale'
+      | 'maxTextureSize',
     label: string,
     min = 0,
     max = 8192,
@@ -343,6 +367,26 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
           className="min-w-0 space-y-5 rounded-lg border bg-surface p-4"
         >
           <legend className="px-1 text-sm font-medium">Export settings</legend>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!!validation}
+            onClick={() => {
+              usePreferencesStore.getState().setExportDefaults(settings);
+              setDefaultsMessage(
+                usePreferencesStore.getState().saved
+                  ? 'Export defaults saved for new sessions.'
+                  : 'Defaults apply for this session. Browser preference storage is unavailable.',
+              );
+            }}
+          >
+            Save as defaults
+          </Button>
+          {defaultsMessage && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {defaultsMessage}
+            </p>
+          )}
           <label className="block space-y-1 text-xs">
             Format
             <select
@@ -352,8 +396,17 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
               onChange={(e) => {
                 const format = formats.find((f) => f.id === e.target.value)?.id;
                 if (format) {
-                  patch({ format });
-                  if (format === 'gif' && !animation && snapshot.animations[0])
+                  patch({
+                    format,
+                    ...(['gif', 'apng', 'animated-webp'].includes(format)
+                      ? { groupByActionDirection: false }
+                      : {}),
+                  });
+                  if (
+                    ['gif', 'apng', 'animated-webp'].includes(format) &&
+                    !animation &&
+                    snapshot.animations[0]
+                  )
                     setScope(`animation:${snapshot.animations[0].id}`);
                 }
               }}
@@ -371,7 +424,11 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
               aria-label="Export frames"
               className={selectClass}
               value={scope}
-              onChange={(e) => setScope(e.target.value)}
+              onChange={(e) => {
+                setScope(e.target.value);
+                if (e.target.value.startsWith('animation:'))
+                  patch({ groupByActionDirection: false });
+              }}
             >
               {scope.startsWith('animation:') && !animation && (
                 <option value={scope} disabled>
@@ -389,7 +446,7 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
               ))}
             </select>
           </label>
-          {settings.format === 'png' && (
+          {(settings.format === 'png' || settings.format === 'webp') && (
             <p className="text-xs text-muted-foreground">
               Exports the first frame in the selection. Choose ZIP for all
               frames.
@@ -446,13 +503,48 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
             </label>
             <div className="grid grid-cols-2 gap-3">
               {number('scale', 'Scale', 0.125, 8, 0.125)}
-              {(settings.format === 'zip' || settings.format === 'png') && (
+              {(settings.format === 'zip' ||
+                settings.format === 'png' ||
+                settings.format === 'webp') && (
                 <>
                   {number('startNumber', 'Start number', 0, 999999)}
                   {number('digits', 'Number digits', 1, 8)}
                 </>
               )}
             </div>
+            {number('maxTextureSize', 'Maximum texture size', 1, 8192)}
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={settings.powerOfTwo}
+                onChange={(e) => patch({ powerOfTwo: e.target.checked })}
+              />
+              Power-of-two canvas dimensions
+            </label>
+            {(sheet || settings.format === 'zip') && !animation && (
+              <div className="space-y-2">
+                <label className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={settings.groupByActionDirection}
+                    onChange={(e) =>
+                      patch({
+                        groupByActionDirection: e.target.checked,
+                        layout: 'grid',
+                      })
+                    }
+                  />
+                  Group by action and direction
+                </label>
+                {settings.groupByActionDirection && (
+                  <p className="text-xs text-muted-foreground">
+                    Each group starts on a new sheet row. Shared frames use
+                    their first action/direction alphabetically; other frames
+                    are unassigned. All selected entries are retained.
+                  </p>
+                )}
+              </div>
+            )}
             <label className="block space-y-1 text-xs">
               Background
               <select
@@ -482,6 +574,12 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
               </label>
             )}
           </div>
+          {animated && (
+            <p className="text-xs text-muted-foreground">
+              Uses saved per-frame durations (or FPS) and playback mode. APNG
+              preserves full RGBA pixels; WebP uses the browser encoder.
+            </p>
+          )}
           {settings.format === 'gif' && (
             <p className="text-xs text-muted-foreground">
               GIF uses the saved animation FPS and playback mode. Colors are
@@ -532,11 +630,11 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
             <p className="text-xs text-muted-foreground">
               {settings.format === 'sheet' || settings.format === 'json'
                 ? 'Preview uses the final sheet layout and output scale.'
-                : settings.format === 'gif'
-                  ? 'Preview shows the first frame. Generate the GIF to preview encoded playback.'
+                : animated
+                  ? 'Preview shows the first frame. Generate the animation to preview encoded playback.'
                   : settings.format === 'zip'
                     ? 'Preview shows the first PNG. Each sequence entry receives a distinct numbered file.'
-                    : 'Preview shows the PNG at the selected output scale.'}
+                    : 'Preview shows the image at the selected output scale.'}
             </p>
             <p className="text-xs text-muted-foreground">
               Exports use saved edits and frame placements. Canvas zoom, guides,

@@ -13,6 +13,7 @@ const METHODS: { id: SlicerMethod; label: string }[] = [
   { id: 'grid', label: 'Grid' },
   { id: 'auto', label: 'Auto' },
   { id: 'manual', label: 'Manual' },
+  { id: 'guides', label: 'Guides' },
 ];
 
 export function Toolbar() {

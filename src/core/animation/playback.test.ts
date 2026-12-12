@@ -77,3 +77,23 @@ it('normalizes invalid elapsed time and rejects invalid sequence configuration',
     0,
   );
 });
+
+it('samples custom per-entry durations in Once, Loop and Ping-pong modes', () => {
+  const durations = [50, 200, 100];
+  expect(animationDuration(3, 12, 'ping-pong', durations)).toBe(550);
+  expect(
+    [0, 49, 50, 249, 250, 349, 350, 549, 550].map(
+      (ms) => frameAt(ms, 3, 12, 'ping-pong', durations).index,
+    ),
+  ).toEqual([0, 0, 1, 1, 2, 2, 1, 1, 0]);
+  expect(frameAt(349, 3, 12, 'once', durations)).toEqual({
+    index: 2,
+    finished: false,
+  });
+  expect(frameAt(350, 3, 12, 'once', durations)).toEqual({
+    index: 2,
+    finished: true,
+  });
+  for (const invalid of [[10], [50, 0, 100], [50, 1.5, 100], [50, 60001, 100]])
+    expect(() => animationDuration(3, 12, 'loop', invalid)).toThrow();
+});

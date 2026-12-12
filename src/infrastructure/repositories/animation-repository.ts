@@ -1,3 +1,4 @@
+import { validateDurations } from '../../core/animation/playback';
 import type {
   SpriteAnimation,
   SpriteCollection,
@@ -128,6 +129,13 @@ export class AnimationRepository {
           ...value,
           direction,
           frameIds: sequence,
+          ...(animation.frameDurationsMs
+            ? {
+                frameDurationsMs: animation.frameDurationsMs.filter((_, i) =>
+                  frameIds.includes(animation.frameIds[i]!),
+                ),
+              }
+            : {}),
           revision: animation.revision + 1,
         });
         await this.db.animations.put(updated);
@@ -154,6 +162,7 @@ export class AnimationRepository {
       await validateFrames(this.db, projectId, input.frameIds);
       if (input.frameIds.some((id) => !collection.frameIds.includes(id)))
         throw new Error('Sequence frames must belong to the collection.');
+      validateDurations(input.frameIds.length, input.frameDurationsMs);
       if (!Number.isFinite(input.fps) || input.fps < 1 || input.fps > 60)
         throw new Error('FPS must be between 1 and 60.');
       if (!['loop', 'once', 'ping-pong'].includes(input.loopMode))
@@ -170,6 +179,9 @@ export class AnimationRepository {
         fps: input.fps,
         loopMode: input.loopMode,
         frameIds: [...input.frameIds],
+        ...(input.frameDurationsMs
+          ? { frameDurationsMs: [...input.frameDurationsMs] }
+          : {}),
         revision: nextRevision,
       });
       const delta = await touchProject(this.db, projectId);
@@ -235,10 +247,24 @@ export async function pruneAnimationFrames(
       const frameIds = old.frameIds.filter((id) => existing.has(id));
       if (frameIds.length === old.frameIds.length) continue;
       const { bytes, ...value } = old;
-      const next = stored({ ...value, frameIds, revision: old.revision + 1 });
+      const durationPatch =
+        'frameDurationsMs' in old && old.frameDurationsMs
+          ? {
+              frameDurationsMs: old.frameDurationsMs.filter((_, i) =>
+                existing.has(old.frameIds[i]!),
+              ),
+            }
+          : {};
+      const next = stored({
+        ...value,
+        ...durationPatch,
+        frameIds,
+        revision: old.revision + 1,
+      });
       // The common update shape avoids mixing the two table row types.
       await table.update(old.id, {
         frameIds,
+        ...durationPatch,
         revision: next.revision,
         bytes: next.bytes,
       });
@@ -314,6 +340,9 @@ export async function copyProjectAnimations(
       loopMode: animation.loopMode,
       revision: 1,
       frameIds: mapFrames(animation.frameIds),
+      ...(animation.frameDurationsMs
+        ? { frameDurationsMs: [...animation.frameDurationsMs] }
+        : {}),
     });
     await db.animations.add(row);
     bytes += row.bytes;

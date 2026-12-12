@@ -1,3 +1,4 @@
+import { ProjectStorage } from './project-storage';
 import { useState } from 'react';
 import { Button } from '@/shared/components/ui/button';
 import { requestStoragePersistence } from '@/infrastructure/browser/storage-manager';
@@ -124,6 +125,7 @@ export function StoragePanel() {
           </div>
         </section>
       )}
+      <ProjectStorage />
       <p className="mt-5 text-sm" role="status">
         {message}
       </p>

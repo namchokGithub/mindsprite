@@ -1,5 +1,4 @@
 import { applyPalette, GIFEncoder, quantize } from 'gifenc';
-import { gifDelay } from '../../core/export/gif-sequence';
 import { MAX_EXPORT_BYTES } from '../../core/export/export-settings';
 
 /** Worker-owned GIF stream. RGBA input buffers are discarded after each frame. */
@@ -10,9 +9,9 @@ export function createGifCodec(
   once: boolean,
 ) {
   const gif = GIFEncoder();
-  let count = 0;
+  let elapsedMs = 0;
   return {
-    frame(data: Uint8ClampedArray) {
+    frame(data: Uint8ClampedArray, durationMs?: number) {
       if (data.length !== width * height * 4)
         throw new Error('GIF frame dimensions do not match.');
       let transparent = false;
@@ -32,9 +31,17 @@ export function createGifCodec(
         for (let i = 0; i < index.length; i++)
           if (data[i * 4 + 3]! <= 127) index[i] = transparentIndex;
       }
+      const previous = Math.round(elapsedMs / 10);
+      if (
+        durationMs !== undefined &&
+        (!Number.isFinite(durationMs) || durationMs < 1 || durationMs > 60000)
+      )
+        throw new Error('Invalid GIF frame duration.');
+      elapsedMs += durationMs ?? 1000 / fps;
+      const delay = Math.max(10, (Math.round(elapsedMs / 10) - previous) * 10);
       gif.writeFrame(index, width, height, {
         palette,
-        delay: gifDelay(count++, fps),
+        delay,
         repeat: once ? -1 : 0,
         transparent,
         transparentIndex: transparent ? palette.length - 1 : 0,

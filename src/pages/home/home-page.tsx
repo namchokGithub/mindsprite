@@ -4,9 +4,10 @@ import {
   Film,
   FolderOpen,
   PackageOpen,
-  Settings2,
+  BookOpen,
 } from 'lucide-react';
 import { Link } from 'react-router';
+import { ExampleProjects } from '@/features/examples/example-projects';
 import { Button } from '@/shared/components/ui/button';
 
 const workflow = [
@@ -14,25 +15,21 @@ const workflow = [
     icon: FolderOpen,
     name: 'Import',
     detail: 'Bring your sprite sheets.',
-    milestone: 'M02',
   },
   {
     icon: Crop,
     name: 'Slice & refine',
     detail: 'Give every frame its space.',
-    milestone: 'M03',
   },
   {
     icon: Film,
     name: 'Animate',
     detail: 'Find the right rhythm.',
-    milestone: 'M04',
   },
   {
     icon: PackageOpen,
     name: 'Export',
     detail: 'Take your assets into a game.',
-    milestone: 'M05',
   },
 ];
 
@@ -43,7 +40,7 @@ export function HomePage() {
         <div className="welcome-copy">
           <span className="status-badge">
             <span className="size-1.5 rounded-full bg-primary" />
-            In development
+            Public beta
           </span>
           <h1 id="welcome-heading">
             A little space
@@ -62,14 +59,14 @@ export function HomePage() {
               </Link>
             </Button>
             <Button asChild variant="outline">
-              <Link to="/settings">
-                <Settings2 aria-hidden="true" />
-                Appearance
+              <Link to="/getting-started">
+                <BookOpen aria-hidden="true" />
+                Getting started
               </Link>
             </Button>
           </div>
           <p className="mt-4 text-xs text-muted-foreground">
-            The foundation is ready to explore. Editing tools are coming next.
+            No account. No uploads. Your work stays in this browser.
           </p>
         </div>
         <div
@@ -91,19 +88,19 @@ export function HomePage() {
       <section className="mt-12" aria-labelledby="workflow-heading">
         <div className="section-heading">
           <h2 id="workflow-heading">From sheet to sprite</h2>
-          <span>Planned workflow</span>
+          <span>Your workflow</span>
         </div>
         <div className="workflow-grid">
-          {workflow.map(({ icon: Icon, name, detail, milestone }) => (
+          {workflow.map(({ icon: Icon, name, detail }) => (
             <div key={name} className="workflow-step">
               <Icon size={20} aria-hidden="true" />
               <h3>{name}</h3>
               <p>{detail}</p>
-              <span className="milestone">{milestone} / Planned</span>
             </div>
           ))}
         </div>
       </section>
+      <ExampleProjects />
     </div>
   );
 }
