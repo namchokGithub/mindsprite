@@ -1,4 +1,6 @@
 // @vitest-environment node
+import Dexie from 'dexie';
+import { DEFAULT_WORKSPACE_LAYOUT } from '../../core/workspace/layout';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { StorageDatabase } from '../database/storage-database';
@@ -6,11 +8,13 @@ import { ProjectRepository } from './project-repository';
 import { AutosaveSession } from '../../features/storage/autosave-session';
 
 let db: StorageDatabase;
+let factory: IDBFactory;
 let repo: ProjectRepository;
 
 beforeEach(() => {
+  factory = new IDBFactory();
   db = new StorageDatabase('mindsprite-test', {
-    indexedDB: new IDBFactory(),
+    indexedDB: factory,
     IDBKeyRange,
   });
   repo = new ProjectRepository(db, { estimate: async () => null });
@@ -388,4 +392,101 @@ it('rolls back asset copies/renames at quota and rejects stale or cross-project 
   expect(await db.assets.count()).toBe(1);
   expect((await repo.getSourceAsset('asset'))?.name).toBe('a.png');
   expect((await repo.getUsage()).bytes).toBe(before.bytes);
+});
+
+it('upgrades a v1 database without changing saved data and accounts for copied/deleted workspace layouts', async () => {
+  const legacy = new Dexie(db.name, { indexedDB: factory, IDBKeyRange });
+  legacy.version(1).stores({
+    projects: 'id, updatedAt',
+    assets: 'id, projectId',
+    drafts: 'projectId',
+    usage: 'id',
+  });
+  const original = {
+    id: 'legacy',
+    name: 'Legacy project',
+    createdAt: 1,
+    updatedAt: 1,
+    revision: 0,
+    bytes: 123,
+  };
+  await legacy.table('projects').add(original);
+  await legacy.table('assets').add({
+    id: 'legacy-image',
+    projectId: 'legacy',
+    name: 'old.png',
+    blob: new Blob(['old']),
+    width: 1,
+    height: 1,
+    createdAt: 1,
+    bytes: 55,
+  });
+  await legacy.table('usage').put({ id: 'total', bytes: 178 });
+  legacy.close();
+  await db.open();
+  expect(db.verno).toBe(2);
+  expect(await repo.getProject('legacy')).toEqual(original);
+  expect(await (await repo.getSourceAsset('legacy-image'))?.blob.text()).toBe(
+    'old',
+  );
+  expect((await repo.getUsage()).bytes).toBe(178);
+  const layout = {
+    ...DEFAULT_WORKSPACE_LAYOUT,
+    explorerWidth: 300,
+    inspectorCollapsed: true,
+  };
+  await repo.saveWorkspaceLayout('legacy', layout);
+  db.close();
+  await db.open();
+  expect(await repo.getWorkspaceLayout('legacy')).toMatchObject(layout);
+  const copy = await repo.duplicateProject('legacy', 'Copy');
+  expect(await repo.getWorkspaceLayout(copy.id)).toMatchObject({
+    projectId: copy.id,
+    ...layout,
+  });
+  await repo.clearProjectData(copy.id);
+  await repo.clearProjectData('legacy');
+  expect(await db.workspaces.count()).toBe(0);
+  expect((await repo.getUsage()).bytes).toBe(0);
+});
+
+it('rejects invalid/orphan layout writes and rolls back layout changes when storage is full', async () => {
+  const project = await repo.createProject('Workspace');
+  await expect(
+    repo.saveWorkspaceLayout(project.id, {
+      ...DEFAULT_WORKSPACE_LAYOUT,
+      explorerWidth: NaN,
+    }),
+  ).rejects.toThrow();
+  await expect(
+    repo.saveWorkspaceLayout('missing', DEFAULT_WORKSPACE_LAYOUT),
+  ).rejects.toThrow();
+  await repo.saveWorkspaceLayout(project.id, DEFAULT_WORKSPACE_LAYOUT);
+  const before = await repo.getUsage();
+  const saved = await repo.getWorkspaceLayout(project.id);
+  repo = new ProjectRepository(db, {
+    estimate: async () => null,
+    limitBytes: before.bytes,
+  });
+  // false is longer than true in JSON; this growth must be rolled back.
+  await repo.saveWorkspaceLayout(project.id, {
+    ...DEFAULT_WORKSPACE_LAYOUT,
+    inspectorCollapsed: true,
+  });
+  const small = await repo.getUsage();
+  repo = new ProjectRepository(db, {
+    estimate: async () => null,
+    limitBytes: small.bytes,
+  });
+  await expect(
+    repo.saveWorkspaceLayout(project.id, DEFAULT_WORKSPACE_LAYOUT),
+  ).rejects.toThrow(/limit/i);
+  expect((await repo.getWorkspaceLayout(project.id))?.inspectorCollapsed).toBe(
+    true,
+  );
+  expect((await repo.getProject(project.id))?.revision).toBe(0);
+  expect(saved).toMatchObject(DEFAULT_WORKSPACE_LAYOUT);
+  await repo.clearAllProjectData();
+  expect(await db.workspaces.count()).toBe(0);
+  expect((await repo.getUsage()).bytes).toBe(0);
 });

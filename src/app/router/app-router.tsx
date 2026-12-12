@@ -17,6 +17,11 @@ const ProjectPage = lazy(() =>
     default: module.ProjectPage,
   })),
 );
+const WorkspacePage = lazy(() =>
+  import('@/pages/workspace/workspace-page').then((module) => ({
+    default: module.WorkspacePage,
+  })),
+);
 const projectFallback = (
   <div className="page-container" role="status">
     Loading projects…
@@ -27,6 +32,14 @@ export function AppRouter() {
   return (
     <HashRouter>
       <Routes>
+        <Route
+          path="projects/:projectId"
+          element={
+            <Suspense fallback={projectFallback}>
+              <WorkspacePage />
+            </Suspense>
+          }
+        />
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route
@@ -38,7 +51,7 @@ export function AppRouter() {
             }
           />
           <Route
-            path="projects/:projectId"
+            path="projects/:projectId/assets"
             element={
               <Suspense fallback={projectFallback}>
                 <ProjectPage />

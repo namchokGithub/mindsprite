@@ -129,3 +129,58 @@ export function createAssetThumbnail(
     }
   });
 }
+
+/** Export only source pixels: independent of Konva, viewport and device DPI. */
+export function exportSourcePng(
+  blob: Blob,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  return withDecodedImage(blob, signal, async (image) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    try {
+      const context = canvas.getContext('2d');
+      if (!context)
+        throw new Error('PNG export is unavailable in this browser.');
+      context.imageSmoothingEnabled = false;
+      context.drawImage(image.source, 0, 0);
+      const png = await new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob(
+          (value) =>
+            value
+              ? resolve(value)
+              : reject(new Error('PNG encoding failed. Try exporting again.')),
+          'image/png',
+        ),
+      );
+      checkCancelled(signal);
+      return png;
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  });
+}
+
+export function downloadPng(blob: Blob, name: string): void {
+  const base = name
+    .replace(/\.[^.]+$/, '')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .split('')
+    .filter((char) => char.charCodeAt(0) >= 32)
+    .join('')
+    .slice(0, 180)
+    .trim();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `${base || 'sprite'}.png`;
+  document.body.append(anchor);
+  try {
+    anchor.click();
+  } finally {
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}

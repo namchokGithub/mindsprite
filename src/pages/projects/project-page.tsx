@@ -36,12 +36,19 @@ function ProjectDetails({ projectId }: { projectId: string }) {
   };
   return (
     <div className="page-container">
-      <Button asChild variant="ghost" size="sm" className="mb-6">
-        <Link to="/projects">
-          <ArrowLeft aria-hidden="true" />
-          All projects
-        </Link>
-      </Button>
+      <div className="mb-6 flex flex-wrap gap-2">
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/projects">
+            <ArrowLeft aria-hidden="true" />
+            All projects
+          </Link>
+        </Button>
+        {overview && (
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/projects/${projectId}`}>Open workspace</Link>
+          </Button>
+        )}
+      </div>
       {state.status === 'loading' && <p role="status">Loading project…</p>}
       {state.status === 'error' && (
         <div role="alert">

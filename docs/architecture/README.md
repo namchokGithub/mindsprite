@@ -2,7 +2,7 @@
 
 ## Current implementation (M01 and M02 storage/projects/assets)
 
-Mindsprite is a static React application built with Vite and TypeScript. It has no backend. The foundation provides an application shell, route navigation, shared UI primitives, design tokens, and theme preferences. The M02 storage foundation adds repositories, quotas, usage UI, and metadata autosave/recovery services. Project Management provides a dashboard and project detail routes. Asset Management adds validated static image import, thumbnail/preview UI, and source asset operations. The shared editing workspace is not implemented yet.
+Mindsprite is a static React application built with Vite and TypeScript. It has no backend. The foundation provides an application shell, route navigation, shared UI primitives, design tokens, and theme preferences. The M02 storage foundation adds repositories, quotas, usage UI, and metadata autosave/recovery services. Project Management provides a dashboard and project detail routes. Asset Management adds validated static image import, thumbnail/preview UI, and source asset operations. The M02 Workspace adds a Konva preview canvas, Explorer/Inspector panels, viewport controls, project-scoped panel layout persistence, and original-size PNG export.
 
 ```text
 src/
@@ -12,14 +12,17 @@ src/
     router/        Route composition and missing-page fallback
   pages/
     home/          Overview and planned workflow
-    projects/      Dashboard and project metadata details
+    projects/      Dashboard and asset management/details
+    workspace/     Shared source-image preview workspace
     settings/      Working appearance preferences
   core/models/     Project, source asset, and recovery draft types
   core/image/      Static image header validation and resource limits
+  core/workspace/  Viewport math and panel layout contracts
   infrastructure/  Dexie schema, repositories, and browser storage APIs
   features/storage/ Autosave service, live usage, and Storage settings
   features/projects/ Reactive metadata queries, action menus, and dialogs
   features/assets/ File import, source library, preview, and action dialogs
+  features/workspace/ Konva canvas, session store, panels, and layout writes
   shared/
     components/ui/ Locally owned shadcn/ui primitives
     lib/           Shared class-name utility
@@ -52,18 +55,19 @@ IndexedDB is the source of truth for persisted project metadata, source assets, 
 
 ## Storage and persistence (M02)
 
-`StorageDatabase` registers schema v1 in the `mindsprite` database:
+`StorageDatabase` registers schema v2 in the `mindsprite` database, retaining the original v1 declaration:
 
-| Table      | Key / indexes     | Purpose                                               |
-| ---------- | ----------------- | ----------------------------------------------------- |
-| `projects` | `id`, `updatedAt` | Project name, timestamps, and revision                |
-| `assets`   | `id`, `projectId` | Immutable source Blob and image metadata              |
-| `drafts`   | `projectId`       | One durable draft with revision and session ownership |
-| `usage`    | `id`              | Transactional total of accounted payload bytes        |
+| Table        | Key / indexes     | Purpose                                               |
+| ------------ | ----------------- | ----------------------------------------------------- |
+| `projects`   | `id`, `updatedAt` | Project name, timestamps, and revision                |
+| `assets`     | `id`, `projectId` | Immutable source Blob and image metadata              |
+| `drafts`     | `projectId`       | One durable draft with revision and session ownership |
+| `workspaces` | `projectId`       | Per-project panel widths/collapse state               |
+| `usage`      | `id`              | Transactional total of accounted payload bytes        |
 
-There was no earlier database schema. Future changes must append Dexie versions and supply actual data transformations when required; do not edit the registered v1 schema or manufacture legacy migrations.
+v2 adds an initially empty `workspaces` store. Existing v1 projects, assets, drafts, and usage totals remain unchanged; no artificial data transformation is needed. Future schema changes must append versions rather than editing v1/v2 in place. A regression test opens a seeded v1 database through v2 and checks preserved records and accounting.
 
-All repository writes include the usage ledger in a read/write transaction. Concurrent writers serialize around this ledger. If an operation would exceed 888,000,000 bytes, all its changes roll back. Accounting includes UTF-8 serialized record metadata and source `Blob.size`, including drafts; the ledger and IndexedDB implementation overhead are excluded. This is an application payload budget, not a measurement of filesystem usage or memory.
+All repository writes include the usage ledger in a read/write transaction. Concurrent writers serialize around this ledger. If an operation would exceed 888,000,000 bytes, all its changes roll back. Accounting includes UTF-8 serialized record metadata and source `Blob.size`, including drafts and workspace layouts; the ledger and IndexedDB implementation overhead are excluded. This is an application payload budget, not a measurement of filesystem usage or memory.
 
 Browser quota estimates are obtained before opening the transaction. Known concurrent application growth since the estimate is included conservatively. Estimates may be unavailable or approximate; an actual IndexedDB quota error is authoritative and rolls back the transaction. Status UI distinguishes unavailable storage from unavailable quota information. The optional persistence request runs only after a user action and cannot guarantee against manual clearing or all data loss.
 
@@ -85,11 +89,11 @@ Project Management uses the repository for explicit create/rename/duplicate/dele
 
 The dashboard reads project metadata through a Dexie live query and does not load source Blobs. It supports case-insensitive name search, modification/creation/name sorting, and a Recent view of up to six matching projects ordered by modification time. Opening a project does not change `updatedAt`; Recent means recently modified, not recently opened.
 
-`/projects/:projectId` provides project metadata and the Asset Library, not an editor. It reads a consistent snapshot of the project, source asset count, and draft existence. Missing/deleted projects provide a route back to the dashboard. Project images use the existing default Mindsprite asset; there is no custom thumbnail storage or frame-count model yet. Project routes load lazily so their dialog/menu code is not part of the initial overview bundle.
+`/projects/:projectId` is the Workspace route, while `/projects/:projectId/assets` provides project metadata and the Asset Library. It reads a consistent snapshot of the project, source asset count, and draft existence. Missing/deleted projects provide a route back to the dashboard. Project images use the existing default Mindsprite asset; there is no custom thumbnail storage or frame-count model yet. Project routes load lazily so their dialog/menu code is not part of the initial overview bundle.
 
 Rename checks the expected saved revision and refuses to overwrite an unresolved recovery draft. Confirmed delete checks the expected revision and atomically removes the project's assets/draft with its usage accounting. Both operations reject a stale dialog rather than silently applying it to a changed project.
 
-Duplicate copies the latest committed metadata and original source Blobs under new project/asset IDs in one budgeted transaction. Blob handles are reused without decoding pixel buffers, but each logical copy is fully counted toward the application limit. No recovery draft is copied. Quota or write failure rolls back the entire copy; deleting it does not affect the original. Future frame/animation tables will need explicit reference remapping when introduced.
+Duplicate copies the latest committed metadata and original source Blobs under new project/asset IDs in one budgeted transaction. Blob handles are reused without decoding pixel buffers, but each logical copy is fully counted toward the application limit. No recovery draft is copied. Panel layout is copied under the new project ID and included in accounting. Quota or write failure rolls back the entire copy; deleting it does not affect the original. Future frame/animation tables will need explicit reference remapping when introduced.
 
 Forms and menus use existing Radix primitives, with labelled fields, trapped dialog focus, error feedback, cancel focus restoration, and initial focus on Cancel for destructive confirmation. No project schema or dependencies were added for this feature.
 
@@ -103,8 +107,18 @@ The initial guards are 50,000,000 bytes per non-empty file, 8192 px per side, an
 
 Each import is a separate budgeted transaction. Failed files are reported without discarding successful ones. Stop/unmount aborts subsequent work, but cannot undo a transaction already started. No file is uploaded. Rename changes display metadata only; duplicate creates a new source ID with the original Blob; delete requires confirmation and affects only that project/asset. Mutations update project `updatedAt` and ledger accounting atomically while leaving the independent name-draft revision unchanged. Asset rename/delete check the expected name to reject stale dialogs. Future frame references will require explicit deletion/duplication handling once introduced.
 
-Schema v1 and installed dependencies are unchanged. Clipboard import, animated formats, folders/tags, duplicate-image detection, bulk selection/actions, persistent thumbnail caching, large-image performance benchmarks, and Firefox/Safari verification are not completed by this step.
+Asset Management itself introduced no schema or dependency changes; the subsequent Workspace step adds schema v2 and Konva dependencies. Clipboard import, animated formats, folders/tags, duplicate-image detection, bulk selection/actions, persistent thumbnail caching, large-image performance benchmarks, and Firefox/Safari verification are not completed by this step.
+
+## Workspace
+
+Workspace uses a separate shell so the general application sidebar does not reduce the canvas area. A source-image Explorer, contextual viewport toolbar, Inspector, and storage/layout status surround the Konva stage. Asset management is retained at the `/assets` subroute. Missing projects, absent selection, image loading/decoding failures, canvas startup failures, and layout-save errors have shared recovery messages/actions.
+
+A Zustand vanilla store is created per mounted project and contains only selected source ID, tool, checkerboard flag, and numeric viewport state. No pixel buffers are kept in UI stores. Pure `core/workspace/viewport.ts` functions implement pointer-anchored zoom and centered fit in the 10–1600% range. Fit respects those bounds, so very large images can still need pan at minimum zoom. Viewport size follows ResizeObserver; existing zoom/pan is preserved on resize. V/H/F/+/- and temporary Space-pan apply only to the focused canvas and ignore composing/modified keyboard events.
+
+Panel handles clamp desktop widths to 240–320 px and support pointer capture plus arrow/Home/End keys. Panels stack on small screens and remain collapsible. `useWorkspaceLayout` debounces writes, serializes pending writes, reports failures with retry, and makes a best-effort flush on route unmount. Layout is project-scoped, payload-accounted, copied with the project, and removed by project/all-data deletion. It does not modify project content, name-draft revision, or recency. Selected asset, tool, background and viewport remain session state; panel layout is the persistent setting.
+
+Source image URLs and load handlers are released on selection changes/unmount. React Konva owns and destroys its stage/layers. The checkerboard is CSS view decoration, never image data. `exportSourcePng` decodes the original Blob into a separate native Canvas at source size and returns PNG, independent of Konva, viewport scale/translation, selection outlines, and display DPI. Temporary canvases/bitmaps are released and download URLs are revoked after browser handoff. Source assets are never overwritten.
 
 ## Verification boundaries
 
-Vitest covers theme persistence, invalid preferences, and storage failures. Playwright covers navigation, refresh recovery, and theme persistence/system synchronization against a production preview using Chromium. Thirteen targeted tests with fake-indexeddb cover storage/recovery and project/asset mutation integrity, plus two focused header-validation tests, and an isolated Chromium run checked the real IndexedDB/Blob and clear-data UI flows. These checks do not certify future processing engines, real disk-exhaustion behavior, accessibility compliance, or Firefox/Safari support. No processing performance targets have been validated yet.
+Vitest covers theme persistence, invalid preferences, and storage failures. Playwright covers navigation, refresh recovery, and theme persistence/system synchronization against a production preview using Chromium. Fifteen targeted tests with fake-indexeddb cover storage/recovery and project/asset mutation integrity, plus two focused header-validation tests and two viewport math tests, and an isolated Chromium run checked the real IndexedDB/Blob and clear-data UI flows. The targeted Workspace Playwright regression verifies exported PNG dimensions, transparent pixels and colors at DPI 2 after pan/zoom, plus restored panel layout. These checks do not certify future processing engines, real disk-exhaustion behavior, accessibility compliance, or Firefox/Safari support. No processing performance targets have been validated yet.

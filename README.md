@@ -8,9 +8,9 @@ The planned workflow is to import sprite sheets, slice individual frames, refine
 
 ## Project Status
 
-The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project Management now supports project creation, renaming, duplication, confirmed deletion, search, sorting, recent projects, and default thumbnails. Project details open through `#/projects/:projectId`; the Asset Library supports static PNG/JPEG/WebP import, drag/drop, thumbnails, original previews, metadata, rename, duplicate, and confirmed deletion. Sprite editing is not available yet. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
+The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project Management now supports project creation, renaming, duplication, confirmed deletion, search, sorting, recent projects, and default thumbnails. Projects now open in the shared Workspace at `#/projects/:projectId`, with asset management at `#/projects/:projectId/assets`; the Asset Library supports static PNG/JPEG/WebP import, drag/drop, thumbnails, original previews, metadata, rename, duplicate, and confirmed deletion. Workspace provides a Konva preview canvas, zoom/pan, Explorer/Inspector panels, persisted panel layout, and source-size PNG export. Sprite editing is not available yet. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
 
-The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine → Organize → Animate → Export workflow. The list below describes the complete MVP scope; project/asset management and the storage foundation are implemented, while the remaining editing/export workflow is planned.
+The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine → Organize → Animate → Export workflow. The list below describes the complete MVP scope; project/asset management, storage, Workspace preview, and basic PNG export are implemented, while advanced editing and export workflows remain planned.
 
 ## Planned MVP Features
 
@@ -29,9 +29,17 @@ Offline support and advanced editing tools are planned for public beta after the
 
 ## Current Asset Import
 
-Open a project and use **Choose images** or drop files into its Asset Library. Multiple files are checked and saved individually; a failed image does not roll back successful imports. Import accepts static PNG/JPEG/WebP up to 50 MB per file and 8192 × 8192 pixels. Original bytes are preserved; thumbnails are temporary previews.
+Open a project, choose **Manage assets**, then use **Choose images** or drop files into its Asset Library. Multiple files are checked and saved individually; a failed image does not roll back successful imports. Import accepts static PNG/JPEG/WebP up to 50 MB per file and 8192 × 8192 pixels. Original bytes are preserved; thumbnails are temporary previews.
 
-Clipboard paste, animated formats, duplicate-image detection, asset folders/tags, and bulk selection/actions are not implemented. The shared editing workspace, slicing, image editing, animation, export, and project backup/restore remain planned.
+Clipboard paste, animated formats, duplicate-image detection, asset folders/tags, and bulk selection/actions are not implemented. Slicing, image editing, animation, advanced export, and project backup/restore remain planned.
+
+## Workspace
+
+Select a source image in the Project Explorer to preview it. Use Fit, 100%, the zoom selector, or the mouse wheel; the Pan tool and temporary Space-pan move the view. Keyboard shortcuts work only while the canvas is focused: V for Select, H for Pan, F for Fit, and +/− for zoom.
+
+Explorer and Inspector can be collapsed; their desktop width handles support pointer dragging and Left/Right/Home/End keys. Panel widths and collapse state are saved per project in IndexedDB. Small screens stack the panels and canvas vertically. Viewport, tool, and selected-image state belong to the current session.
+
+**Export PNG** downloads the selected source at original dimensions, preserving alpha independently of the current zoom, pan, checkerboard, or display DPI. The source asset stays unchanged.
 
 ## Privacy First
 
@@ -47,7 +55,7 @@ Mindsprite is designed to process images, store project data, and generate expor
 - **Testing and tooling:** Vitest, Playwright, ESLint, Prettier, and pnpm
 - **Hosting and CI/CD:** GitHub Pages and GitHub Actions
 
-The React application, routing, UI foundation, Zustand theme state, and development/test tools are installed. IndexedDB/Dexie storage is installed; canvas processing and export libraries remain planned for later milestones. Inter and JetBrains Mono fonts are bundled locally. Hosting serves the static application; future asset processing and project storage will remain in the user's browser.
+The React application, routing, UI foundation, Zustand theme state, and development/test tools are installed. IndexedDB/Dexie, Konva/React Konva preview, and native source PNG export are installed. Image editing engines, workers, and advanced export libraries remain planned for later milestones. Inter and JetBrains Mono fonts are bundled locally. Hosting serves the static application; future asset processing and project storage will remain in the user's browser.
 
 ## Development
 

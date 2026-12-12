@@ -1,3 +1,8 @@
+import {
+  validateWorkspaceLayout,
+  type WorkspaceLayout,
+  type WorkspaceRecord,
+} from '../../core/workspace/layout';
 import type {
   AssetMetadata,
   Project,
@@ -77,7 +82,13 @@ export class ProjectRepository {
     try {
       return await this.db.transaction(
         'rw',
-        [this.db.projects, this.db.assets, this.db.drafts, this.db.usage],
+        [
+          this.db.projects,
+          this.db.assets,
+          this.db.drafts,
+          this.db.usage,
+          this.db.workspaces,
+        ],
         async () => {
           const current = (await this.db.usage.get('total'))?.bytes ?? 0;
           const { result, delta } = await operation();
@@ -115,6 +126,34 @@ export class ProjectRepository {
       }
       throw error;
     }
+  }
+
+  getWorkspaceLayout(
+    projectId: string,
+  ): Promise<Stored<WorkspaceRecord> | undefined> {
+    return this.db.workspaces.get(projectId);
+  }
+
+  async saveWorkspaceLayout(
+    projectId: string,
+    layout: WorkspaceLayout,
+  ): Promise<void> {
+    validateWorkspaceLayout(layout);
+    await this.write(async () => {
+      if (!(await this.db.projects.get(projectId)))
+        throw new Error('Project not found.');
+      const previous = await this.db.workspaces.get(projectId);
+      const data: WorkspaceRecord = {
+        projectId,
+        explorerWidth: layout.explorerWidth,
+        inspectorWidth: layout.inspectorWidth,
+        explorerCollapsed: layout.explorerCollapsed,
+        inspectorCollapsed: layout.inspectorCollapsed,
+      };
+      const row = { ...data, bytes: metadataBytes(data) };
+      await this.db.workspaces.put(row);
+      return { result: undefined, delta: row.bytes - (previous?.bytes ?? 0) };
+    });
   }
 
   getProject(id: string): Promise<Stored<Project> | undefined> {
@@ -219,6 +258,19 @@ export class ProjectRepository {
         });
         await this.db.assets.add(asset);
         delta += asset.bytes;
+      }
+      const workspace = await this.db.workspaces.get(sourceId);
+      if (workspace) {
+        const data: WorkspaceRecord = {
+          projectId: copy.id,
+          explorerWidth: workspace.explorerWidth,
+          inspectorWidth: workspace.inspectorWidth,
+          explorerCollapsed: workspace.explorerCollapsed,
+          inspectorCollapsed: workspace.inspectorCollapsed,
+        };
+        const row = { ...data, bytes: metadataBytes(data) };
+        await this.db.workspaces.add(row);
+        delta += row.bytes;
       }
       // Recovery drafts belong to the original session and are never duplicated.
       return { result: copy, delta };
@@ -503,6 +555,7 @@ export class ProjectRepository {
           'The project changed. Review its latest version before deleting.',
         );
       const draft = await this.db.drafts.get(projectId);
+      const workspace = await this.db.workspaces.get(projectId);
       let assetBytes = 0;
       await this.db.assets
         .where('projectId')
@@ -513,9 +566,15 @@ export class ProjectRepository {
       await this.db.assets.where('projectId').equals(projectId).delete();
       await this.db.drafts.delete(projectId);
       await this.db.projects.delete(projectId);
+      await this.db.workspaces.delete(projectId);
       return {
         result: undefined,
-        delta: -((project?.bytes ?? 0) + (draft?.bytes ?? 0) + assetBytes),
+        delta: -(
+          (project?.bytes ?? 0) +
+          (draft?.bytes ?? 0) +
+          (workspace?.bytes ?? 0) +
+          assetBytes
+        ),
       };
     });
   }
@@ -526,6 +585,7 @@ export class ProjectRepository {
       await this.db.projects.clear();
       await this.db.assets.clear();
       await this.db.drafts.clear();
+      await this.db.workspaces.clear();
       return { result: undefined, delta: -bytes };
     });
   }

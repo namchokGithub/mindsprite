@@ -79,7 +79,7 @@ Exit Criteria:
 #### Storage & Persistence
 
 - [X] Implement Dexie Database
-- [X] Implement Database Schema and Migrations — initial v1 schema; no legacy schema exists to transform
+- [X] Implement Database Schema and Migrations — v1 retained; v2 adds project-scoped workspace layouts
 - [X] Implement Repository Layer
 - [X] Implement 888 MB Storage Limit
 - [X] Implement Browser Quota Validation
@@ -94,7 +94,7 @@ Storage verification:
 - 8 targeted data-integrity tests cover reopen/Blob preservation, concurrent storage limits, browser quota rejection, transactional rollback, cascading clear, revision/session conflicts, recovery after failed save, and debounced autosave.
 - An isolated Chromium context verified real IndexedDB persistence and recovery, source Blob preservation, clear-data cancellation/confirmation, reactive usage display, and mobile layout.
 - 888 MB means 888,000,000 bytes of project/draft metadata and source Blob payloads; browser database overhead is additional and browser quota remains authoritative.
-- Only the initial schema is defined; no fabricated legacy migration or editor behavior is claimed. Project Management is covered below; Asset Management is covered below; Workspace remains later work.
+- The original storage implementation used schema v1; Workspace now adds schema v2, with a tested upgrade preserving existing records and accounting. Project Management is covered below; Asset Management is covered below; Workspace is covered below.
 
 #### Project Management
 
@@ -137,20 +137,30 @@ Asset Management verification:
 - Thumbnails are temporary, generated near the viewport, and released offscreen. Image work is serialized, ImageBitmaps are closed, object URLs revoked, and temporary canvases cleared. Persistent thumbnail caching is not implemented.
 - Four new focused tests bring the targeted image-validation/repository total to 15 passing cases. Chromium verified all three formats, mixed-success batches, drag/drop, preview, original-byte preservation, source/project-copy isolation, URL cleanup, and the HTMLImageElement fallback.
 - Not implemented in this step: clipboard paste, GIF/APNG/animated WebP import, duplicate-image detection, asset folders/tags, bulk selection/actions, editor/workspace tools, or Web Worker processing. Real-browser maximum-size benchmarks and Firefox/Safari verification remain pending.
-- Existing schema v1 and dependencies are unchanged. Asset mutations update project recency without changing the independent name-draft revision. M02 remains incomplete until Workspace is implemented.
+- Asset Management itself introduced no schema or dependency changes; Workspace subsequently adds schema v2 and Konva dependencies. Asset mutations update project recency without changing the independent name-draft revision. Workspace is implemented and verified separately below.
 
 #### Workspace
 
-- [ ] Implement Shared Workspace Layout
-- [ ] Implement Project Explorer
-- [ ] Implement Contextual Toolbar
-- [ ] Implement Inspector Panel
-- [ ] Implement Resizable and Collapsible Panels
-- [ ] Implement Konva Canvas
-- [ ] Implement Canvas Zoom and Pan
-- [ ] Implement Checkerboard Background
-- [ ] Implement Shared Empty / Loading / Error States
-- [ ] Implement Basic PNG Export
+- [X] Implement Shared Workspace Layout
+- [X] Implement Project Explorer
+- [X] Implement Contextual Toolbar
+- [X] Implement Inspector Panel
+- [X] Implement Resizable and Collapsible Panels
+- [X] Implement Konva Canvas
+- [X] Implement Canvas Zoom and Pan
+- [X] Implement Checkerboard Background
+- [X] Implement Shared Empty / Loading / Error States
+- [X] Implement Basic PNG Export
+
+Workspace verification:
+
+- Shared project Workspace includes top bar, Project Explorer, contextual canvas tools, Inspector, and storage/layout status. Asset management is retained at `/projects/:projectId/assets` with an Open workspace action.
+- Konva preview supports source selection, fit/100%, pointer-anchored zoom (10–1600%), hand/temporary Space pan, and focused-canvas keyboard controls. Checkerboard is view-only decoration; small screens stack the panels and canvas.
+- Desktop panels support pointer/keyboard resize (240–320 px), collapse, reset, and project-scoped layout persistence. Schema v2 adds an empty `workspaces` store without modifying v1 records; layouts are counted, copied, and cascade-deleted with projects.
+- Shared empty/loading/error states cover missing projects, no selection, decode failures, canvas startup failures, and layout-save retry.
+- Basic PNG export renders the original source at source resolution and preserves alpha, independently of viewport transforms, checkerboard, selection outlines, or device DPI.
+- 17 targeted repository/viewport tests pass, including four new cases for migration/accounting and viewport invariants. One targeted Playwright regression passes for exact source PNG pixels/dimensions/alpha at DPI 2 and persisted panels after reload.
+- Isolated Chromium checks verified rendered-pixel pan, wheel/keyboard zoom, pointer resize, collapse/background toggle, desktop/mobile layout, asset-route integration, themes/subpath loading, and Konva/object-URL cleanup. The browser regression additionally checks a rendered gradient background.
 
 Exit Criteria:
 
