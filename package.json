@@ -1,7 +1,7 @@
 {
   "name": "mindsprite",
   "private": true,
-  "version": "0.0.1",
+  "version": "1.0.0",
   "type": "module",
   "license": "MIT",
   "packageManager": "pnpm@11.24.0",
@@ -18,7 +18,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "benchmark": "node scripts/performance-benchmark.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

@@ -490,3 +490,84 @@ it('rejects invalid/orphan layout writes and rolls back layout changes when stor
   expect(await db.workspaces.count()).toBe(0);
   expect((await repo.getUsage()).bytes).toBe(0);
 });
+
+it('serializes conflicting writes from separate database connections without losing the winner', async () => {
+  const project = await repo.createProject('Original');
+  const peer = new StorageDatabase('mindsprite-test', {
+    indexedDB: factory,
+    IDBKeyRange,
+  });
+  try {
+    const other = new ProjectRepository(peer, { estimate: async () => null });
+    const stale = await other.getProject(project.id);
+    expect(stale?.revision).toBe(project.revision);
+    const writes = await Promise.allSettled([
+      repo.renameProject(project.id, 'First connection', project.revision),
+      other.renameProject(project.id, 'Second connection', stale!.revision),
+    ]);
+    expect(
+      writes.filter((result) => result.status === 'fulfilled'),
+    ).toHaveLength(1);
+    expect(
+      writes.filter((result) => result.status === 'rejected'),
+    ).toHaveLength(1);
+    const winner = await repo.getProject(project.id);
+    expect(winner?.revision).toBe(1);
+    expect((await other.getProject(project.id))?.name).toBe(winner?.name);
+    expect((await repo.getUsage()).bytes).toBe(
+      (await db.projects.get(project.id))?.bytes,
+    );
+  } finally {
+    peer.close();
+  }
+});
+
+it('keeps newer recovery content when a reviewed draft is committed or discarded from a stale dialog', async () => {
+  const project = await repo.createProject('Original');
+  const original = {
+    projectId: project.id,
+    sessionId: 'editor',
+    baseRevision: project.revision,
+    name: 'Reviewed',
+    updatedAt: Date.now(),
+  };
+  await repo.stageDraft(original);
+  const newer = { ...original, name: 'A newer edit in the same millisecond' };
+  await repo.stageDraft(newer);
+  const before = await repo.getUsage();
+  await expect(
+    repo.commitDraft(project.id, original.sessionId, original),
+  ).rejects.toThrow('draft changed');
+  await expect(
+    repo.discardDraft(project.id, original.sessionId, original),
+  ).rejects.toThrow('draft changed');
+  expect(await repo.getDraft(project.id)).toMatchObject(newer);
+  expect((await repo.getProject(project.id))?.name).toBe('Original');
+  expect(await repo.getUsage()).toEqual(before);
+  await repo.commitDraft(project.id, newer.sessionId, newer);
+  expect((await repo.getProject(project.id))?.name).toBe(newer.name);
+  expect(await repo.getDraft(project.id)).toBeUndefined();
+});
+
+it('does not commit an older durable name after staging fails and can retry the latest edit', async () => {
+  const project = await repo.createProject('Original');
+  const session = new AutosaveSession(repo, project, { delayMs: 60_000 });
+  try {
+    await session.update('Durable first edit');
+    const fail = () => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    };
+    db.drafts.hook('updating', fail);
+    await expect(session.update('Latest edit')).rejects.toThrow(/storage/i);
+    await expect(session.flush()).rejects.toThrow(/storage/i);
+    expect((await repo.getProject(project.id))?.name).toBe('Original');
+    expect((await repo.getDraft(project.id))?.name).toBe('Durable first edit');
+    db.drafts.hook('updating').unsubscribe(fail);
+    await session.update('Latest edit');
+    await session.flush();
+    expect((await repo.getProject(project.id))?.name).toBe('Latest edit');
+    expect(await repo.getDraft(project.id)).toBeUndefined();
+  } finally {
+    session.dispose();
+  }
+});

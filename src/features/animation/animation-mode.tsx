@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Pause, Play, SkipBack, SkipForward, Square } from 'lucide-react';
 import type {
   SpriteAnimation,
@@ -183,12 +183,57 @@ function AnimationSettings({ animation }: { animation: SpriteAnimation }) {
   );
 }
 
+function FramePages({
+  page,
+  count,
+  onPage,
+}: {
+  page: number;
+  count: number;
+  onPage: (page: number) => void;
+}) {
+  if (count <= 64) return null;
+  return (
+    <nav
+      aria-label="Frame library pages"
+      className="my-2 flex flex-wrap items-center gap-2 text-xs"
+    >
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        disabled={page === 0}
+        onClick={() => onPage(page - 1)}
+      >
+        Previous frames
+      </Button>
+      <span>
+        {page * 64 + 1}–{Math.min(count, (page + 1) * 64)} of {count}
+      </span>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        disabled={(page + 1) * 64 >= count}
+        onClick={() => onPage(page + 1)}
+      >
+        Next frames
+      </Button>
+    </nav>
+  );
+}
+
 function CollectionSettings({ collection }: { collection: SpriteCollection }) {
   const a = useAnimation();
   const [draft, setDraft] = useState(collection);
   const [custom, setCustom] = useState(collection.directions.join(', '));
   const [preset, setPreset] = useState('custom');
   const [confirm, setConfirm] = useState(false);
+  const [framePage, setFramePage] = useState(0);
+  const page = Math.min(
+    framePage,
+    Math.max(0, Math.ceil(a.frames.length / 64) - 1),
+  );
   return (
     <details className="border-t pt-3">
       <summary className="cursor-pointer text-sm">Collection settings</summary>
@@ -239,9 +284,10 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
             />
           </label>
         )}
+        <FramePages page={page} count={a.frames.length} onPage={setFramePage} />
         <fieldset className="max-h-44 space-y-1 overflow-auto">
           <legend className="mb-2 text-xs">Collection frames</legend>
-          {a.frames.map((f, i) => (
+          {a.frames.slice(page * 64, (page + 1) * 64).map((f, i) => (
             <label key={f.id} className="flex items-center gap-2 text-xs">
               <input
                 type="checkbox"
@@ -255,7 +301,7 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
                   })
                 }
               />
-              Frame {i + 1}
+              Frame {page * 64 + i + 1}
             </label>
           ))}
         </fieldset>
@@ -308,6 +354,16 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
 
 export function Inspector() {
   const a = useAnimation();
+  const [framePage, setFramePage] = useState(0);
+  const frameIndices = useMemo(
+    () => new Map(a.frames.map((frame, index) => [frame.id, index])),
+    [a.frames],
+  );
+  const collectionCount = a.collection?.frameIds.length ?? 0;
+  const page = Math.min(
+    framePage,
+    Math.max(0, Math.ceil(collectionCount / 64) - 1),
+  );
   const [confirmation, setConfirmation] = useState<{
     id: string;
     revision: number;
@@ -438,31 +494,38 @@ export function Inspector() {
                 <p className="my-2 text-xs text-muted-foreground">
                   Click to append. Each frame can appear more than once.
                 </p>
+                <FramePages
+                  page={page}
+                  count={collectionCount}
+                  onPage={setFramePage}
+                />
                 <div className="grid grid-cols-3 gap-1">
-                  {a.collection.frameIds.map((id) => (
-                    <Button
-                      key={id}
-                      size="sm"
-                      variant="outline"
-                      disabled={a.busy}
-                      onClick={() =>
-                        void a.saveAnimation({
-                          ...a.animation!,
-                          frameIds: [...a.animation!.frameIds, id],
-                          ...(a.animation!.frameDurationsMs
-                            ? {
-                                frameDurationsMs: [
-                                  ...a.animation!.frameDurationsMs,
-                                  Math.round(1000 / a.animation!.fps),
-                                ],
-                              }
-                            : {}),
-                        })
-                      }
-                    >
-                      Frame {a.frames.findIndex((f) => f.id === id) + 1}
-                    </Button>
-                  ))}
+                  {a.collection.frameIds
+                    .slice(page * 64, (page + 1) * 64)
+                    .map((id) => (
+                      <Button
+                        key={id}
+                        size="sm"
+                        variant="outline"
+                        disabled={a.busy}
+                        onClick={() =>
+                          void a.saveAnimation({
+                            ...a.animation!,
+                            frameIds: [...a.animation!.frameIds, id],
+                            ...(a.animation!.frameDurationsMs
+                              ? {
+                                  frameDurationsMs: [
+                                    ...a.animation!.frameDurationsMs,
+                                    Math.round(1000 / a.animation!.fps),
+                                  ],
+                                }
+                              : {}),
+                          })
+                        }
+                      >
+                        Frame {(frameIndices.get(id) ?? -1) + 1}
+                      </Button>
+                    ))}
                 </div>
               </details>
             </>

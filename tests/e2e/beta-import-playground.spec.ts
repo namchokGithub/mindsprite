@@ -1,6 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference -- Share the ambient declaration with the separate Node test project.
 /// <reference path="../../src/infrastructure/export/gifenc.d.ts" />
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { createRequire } from 'node:module';
 const { GIFEncoder }: typeof import('gifenc') = createRequire(import.meta.url)(
   'gifenc',
@@ -56,13 +56,14 @@ test('GIF import preserves timed frames and clipboard images work with focused p
     );
     const data = new DataTransfer();
     data.items.add(new File([blob], 'clipboard.png', { type: 'image/png' }));
-    document.dispatchEvent(
-      new ClipboardEvent('paste', {
-        clipboardData: data,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    const event = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+    });
+    // Firefox ignores clipboardData in the synthetic ClipboardEvent constructor.
+    // Supply the public native-event payload without requesting OS clipboard access.
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    document.dispatchEvent(event);
   });
   await expect(
     page.getByRole('article', { name: 'clipboard.png', exact: true }),

@@ -40,7 +40,7 @@ export function HomePage() {
         <div className="welcome-copy">
           <span className="status-badge">
             <span className="size-1.5 rounded-full bg-primary" />
-            Public beta
+            Browser workspace
           </span>
           <h1 id="welcome-heading">
             A little space

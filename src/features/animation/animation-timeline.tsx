@@ -1,3 +1,5 @@
+import { useMemo, useState } from 'react';
+import { useHorizontalWindow } from '@/features/workspace/use-horizontal-window';
 import {
   DndContext,
   KeyboardSensor,
@@ -35,6 +37,9 @@ function TimelineItem({ frame, index }: { frame: Frame; index: number }) {
       ref={setNodeRef}
       className="shrink-0 rounded-md border bg-background p-1"
       style={{
+        position: 'absolute',
+        left: index * 104,
+        width: 96,
         transform: transform
           ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
           : undefined,
@@ -138,7 +143,26 @@ export function AnimationTimeline() {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
+  const [target, setTarget] = useState('1');
+  const [draggingIndex, setDraggingIndex] = useState(-1);
+  const frameMap = useMemo(
+    () => new Map(a.frames.map((frame) => [frame.id, frame])),
+    [a.frames],
+  );
   const ids = a.animation?.frameIds.map((_, i) => `slot-${i}`) ?? [];
+  const { host, window, scrollTo } = useHorizontalWindow(ids.length, 104);
+  const visible = Array.from(
+    { length: window.end - window.start },
+    (_, index) => window.start + index,
+  );
+  if (draggingIndex >= 0 && !visible.includes(draggingIndex))
+    visible.push(draggingIndex);
+  visible.sort((left, right) => left - right);
+  const targetIndex = Number(target) - 1;
+  const targetValid =
+    Number.isInteger(targetIndex) &&
+    targetIndex >= 0 &&
+    targetIndex < ids.length;
   return (
     <section className="workspace-strip" aria-label="Animation timeline">
       <header className="flex items-center gap-3 px-3 py-1">
@@ -150,6 +174,60 @@ export function AnimationTimeline() {
           Drag handles to reorder · Space and arrows with keyboard
         </span>
       </header>
+      {ids.length > 40 && (
+        <div className="flex flex-wrap items-center gap-2 px-3 text-xs">
+          <label className="flex items-center gap-2">
+            Timeline entry
+            <Input
+              aria-label="Timeline entry number"
+              type="number"
+              min={1}
+              max={ids.length}
+              className="h-7 w-20"
+              value={target}
+              onChange={(event) => setTarget(event.target.value)}
+            />
+          </label>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!targetValid}
+            onClick={() => {
+              scrollTo(targetIndex);
+              a.seek(targetIndex);
+            }}
+          >
+            Show entry
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!targetValid || a.index < 0 || a.busy}
+            onClick={() => {
+              if (!a.animation) return;
+              void a.saveAnimation({
+                ...a.animation,
+                frameIds: arrayMove(a.animation.frameIds, a.index, targetIndex),
+                ...(a.animation.frameDurationsMs
+                  ? {
+                      frameDurationsMs: arrayMove(
+                        a.animation.frameDurationsMs,
+                        a.index,
+                        targetIndex,
+                      ),
+                    }
+                  : {}),
+              });
+              scrollTo(targetIndex);
+            }}
+          >
+            Move current here
+          </Button>
+          <span className="text-muted-foreground">
+            Showing {window.start + 1}–{window.end} of {ids.length}
+          </span>
+        </div>
+      )}
       {!ids.length ? (
         <p className="px-3 py-4 text-xs text-muted-foreground">
           Add collection frames from the Inspector to build a sequence.
@@ -173,7 +251,12 @@ export function AnimationTimeline() {
               onDragCancel: () => 'Reordering cancelled.',
             },
           }}
+          onDragStart={({ active }) =>
+            setDraggingIndex(ids.indexOf(String(active.id)))
+          }
+          onDragCancel={() => setDraggingIndex(-1)}
           onDragEnd={({ active, over }) => {
+            setDraggingIndex(-1);
             if (!over || !a.animation || active.id === over.id || a.busy)
               return;
             const from = ids.indexOf(String(active.id));
@@ -195,17 +278,23 @@ export function AnimationTimeline() {
           }}
         >
           <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
-            <div className="workspace-frames">
-              {a.animation?.frameIds.map((id, i) => {
-                const frame = a.frames.find((f) => f.id === id);
-                return frame ? (
-                  <TimelineItem key={`slot-${i}`} frame={frame} index={i} />
-                ) : (
-                  <p key={`slot-${i}`} role="alert">
-                    Frame unavailable
-                  </p>
-                );
-              })}
+            <div ref={host} className="workspace-frames">
+              <div
+                className="relative h-44 shrink-0"
+                style={{ width: Math.max(0, ids.length * 104 - 8) }}
+              >
+                {visible.map((i) => {
+                  const id = a.animation?.frameIds[i] ?? '';
+                  const frame = frameMap.get(id);
+                  return frame ? (
+                    <TimelineItem key={`slot-${i}`} frame={frame} index={i} />
+                  ) : (
+                    <p key={`slot-${i}`} role="alert">
+                      Frame unavailable
+                    </p>
+                  );
+                })}
+              </div>
             </div>
           </SortableContext>
         </DndContext>

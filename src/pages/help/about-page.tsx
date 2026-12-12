@@ -20,10 +20,10 @@ export function AboutPage() {
           the first successful load.
         </p>
         <p>
-          This public beta is intended for feedback. Keep project backups,
-          especially before clearing browser data or moving to another device.
-          Large workload benchmarks and full cross-browser release validation
-          are still in progress.
+          This build is prepared for v1.0.0. Keep project backups, especially
+          before clearing browser data or moving to another device. See the
+          release validation guide for measured workloads, tested browsers and
+          verification limits.
         </p>
         <p>
           Mindsprite is open source under the MIT license. The built-in walker
@@ -44,6 +44,20 @@ export function AboutPage() {
           </a>
         </Button>
       </div>
+      <p className="mt-6 flex flex-wrap gap-4 text-sm">
+        <a
+          className="underline"
+          href={`${import.meta.env.BASE_URL}LICENSE.txt`}
+        >
+          MIT license
+        </a>
+        <a
+          className="underline"
+          href={`${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.txt`}
+        >
+          Third-party notices
+        </a>
+      </p>
       <p className="mt-4 max-w-2xl text-xs leading-6 text-muted-foreground">
         GitHub opens separately and may require an account. Include browser,
         steps, and expected behavior. Do not attach private assets unless you

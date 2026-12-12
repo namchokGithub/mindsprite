@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { ProjectSnapshot } from '@/core/archive/project-archive';
 import type { SpriteAnimation } from '@/core/models/animation';
-import { frameAt } from '@/core/animation/playback';
+import { createPlaybackSampler } from '@/core/animation/playback';
 import { moveSprite, type Movement } from '@/core/playground/movement';
 import { useProjectQuery } from '@/features/projects/use-project-query';
 import { storageDatabase } from '@/features/storage/storage';
@@ -111,6 +111,20 @@ function Playground({ snapshot }: { snapshot: ProjectSnapshot }) {
     const controller = new AbortController();
     const pending = new Set<string>();
     const failed = new Set<string>();
+    const animations = new Map(
+      snapshot.animations.map((animation) => [
+        animation.id,
+        {
+          animation,
+          playback: createPlaybackSampler(
+            animation.frameIds.length,
+            animation.fps,
+            animation.loopMode,
+            animation.frameDurationsMs,
+          ),
+        },
+      ]),
+    );
     const assets = new Map(snapshot.assets.map((asset) => [asset.id, asset]));
     const frames = new Map(snapshot.frames.map((frame) => [frame.id, frame]));
     let last = 0;
@@ -142,7 +156,8 @@ function Playground({ snapshot }: { snapshot: ProjectSnapshot }) {
         selected = id;
         started = now;
       }
-      const animation = snapshot.animations.find((a) => a.id === id);
+      const prepared = animations.get(id);
+      const animation = prepared?.animation;
       const message = `${action[0]!.toUpperCase()}${action.slice(1)} · ${movement.direction}${animation ? ` · ${animation.name}` : ' · assign an animation'}`;
       if (message !== lastStatus) {
         lastStatus = message;
@@ -164,13 +179,7 @@ function Playground({ snapshot }: { snapshot: ProjectSnapshot }) {
         context.stroke();
       }
       if (animation?.frameIds.length) {
-        const sample = frameAt(
-          now - started,
-          animation.frameIds.length,
-          animation.fps,
-          animation.loopMode,
-          animation.frameDurationsMs,
-        );
+        const sample = prepared!.playback.sample(now - started);
         const frame = frames.get(animation.frameIds[sample.index] ?? '');
         if (frame) {
           const bitmap = pixels.peekFrame(frame);

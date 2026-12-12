@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { DraftRecovery } from '@/features/storage/draft-recovery';
 import { AssetLibrary } from '@/features/assets/asset-library';
 import type { Project } from '@/core/models/project';
 import {
@@ -113,10 +114,12 @@ function ProjectDetails({ projectId }: { projectId: string }) {
                 role="status"
               >
                 This project has an unsaved recovery draft. Its saved name is
-                protected from renaming until the editor can recover or discard
-                the draft.
+                protected from renaming until you recover or discard the draft.
               </p>
             )}
+            <div className="my-4">
+              <DraftRecovery projectId={projectId} />
+            </div>
             <AssetLibrary projectId={projectId} />
           </>
         ) : (

@@ -420,53 +420,57 @@ Exit Criteria:
 
 #### Performance
 
-- [ ] Image Processing Benchmarks
-- [ ] Large Sprite Sheet Testing
-- [ ] Animation Playback Optimization
-- [ ] Memory Usage Audit
-- [ ] ImageBitmap Resource Cleanup
-- [ ] Render Cache Optimization
-- [ ] Thumbnail and List Virtualization
-- [ ] Worker Lifecycle Optimization
+- [x] Image Processing Benchmarks
+- [x] Large Sprite Sheet Testing
+- [x] Animation Playback Optimization
+- [x] Memory Usage Audit
+- [x] ImageBitmap Resource Cleanup
+- [x] Render Cache Optimization
+- [x] Thumbnail and List Virtualization
+- [x] Worker Lifecycle Optimization
 
 #### Reliability
 
-- [ ] Storage Quota Testing
-- [ ] Autosave Recovery Testing
-- [ ] Database Migration Testing
-- [ ] Backup and Restore Testing
-- [ ] Multi-tab Conflict Handling
-- [ ] Failed Processing Recovery
-- [ ] Failed Export Recovery
+- [x] Storage Quota Testing
+- [x] Autosave Recovery Testing
+- [x] Database Migration Testing
+- [x] Backup and Restore Testing
+- [x] Multi-tab Conflict Handling
+- [x] Failed Processing Recovery
+- [x] Failed Export Recovery
 
 #### Security
 
-- [ ] Import and Archive Validation Regression Testing
-- [ ] Content Security Policy
-- [ ] Dependency Security Audit
-- [ ] Verify No User Asset Uploads
+- [x] Import and Archive Validation Regression Testing
+- [x] Content Security Policy
+- [x] Dependency Security Audit
+- [x] Verify No User Asset Uploads
 
 #### Quality Assurance
 
-- [ ] Unit Testing
-- [ ] Integration Testing
-- [ ] End-to-end Testing
-- [ ] Visual Regression Testing
-- [ ] Cross-browser Testing
-- [ ] Accessibility Testing
-- [ ] WCAG 2.2 AA Contrast Validation
-- [ ] Keyboard Navigation Testing
-- [ ] Responsive Layout Testing
+- [x] Unit Testing
+- [x] Integration Testing
+- [x] End-to-end Testing
+- [x] Visual Regression Testing
+- [x] Cross-browser Testing
+- [x] Accessibility Testing
+- [x] WCAG 2.2 AA Contrast Validation
+- [x] Keyboard Navigation Testing
+- [x] Responsive Layout Testing
 
 #### Release
 
-- [ ] Complete README.md
-- [ ] Complete User Documentation
-- [ ] Complete Keyboard Shortcut Guide
-- [ ] Complete CHANGELOG.md
-- [ ] Review LICENSE
+- [x] Complete README.md
+- [x] Complete User Documentation
+- [x] Complete Keyboard Shortcut Guide
+- [x] Complete CHANGELOG.md
+- [x] Review LICENSE
 - [ ] Create GitHub Release
 - [ ] Deploy Production Release
+
+Local verification (2026-12-13): 33 of 35 items are implemented/checked locally. Full Vitest: 212 tests / 39 files; browser gate: 43 checks (Chromium 16, Chrome 9, Firefox 9, WebKit 9); semantic contrast: 44 pairs; responsive inspection: 36 route/theme/viewport states plus Workspace. Production build, formatting, lint, typecheck and dependency audit passed. Performance covers measured 4096px kernels and an 8192px/1024-frame native-resource workload; cache/bitmap limits and the oversized-entry exception are documented.
+
+Visual checks are manual screenshots/layout inspection under the existing no-cosmetic-test policy. WebKit uses isolated persistent test profiles for the measured macOS driver Blob limitation; it is not shipping Safari certification. Actual Edge/Safari UI, assistive technology, physical disk exhaustion and remote CI/Pages verification remain owner gates. The two publication tasks remain unchecked; no remote release/deploy is performed. See [Validation record](../RELEASE_VALIDATION.md), [Release handoff](../RELEASE.md) and [Changelog](../../CHANGELOG.md).
 
 Exit Criteria:
 

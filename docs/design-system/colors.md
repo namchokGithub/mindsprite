@@ -44,7 +44,7 @@
 | Border           | #D4D4D4 |
 | Foreground       | #171717 |
 | Muted Foreground | #666666 |
-| Accent Text      | #527A16 |
+| Accent Text      | #466914 |
 
 ## Semantic Colors
 
@@ -52,9 +52,13 @@
 | ------- | --------------- | ------- |
 | Success | `--success`     | #22C55E |
 | Warning | `--warning`     | #F59E0B |
-| Error   | `--destructive` | #EF4444 |
+| Error (Light) | `--destructive` | #B91C1C |
+| Error (Dark) | `--destructive` | #F87171 |
 | Info    | `--info`        | #60A5FA |
-| Ring    | `--ring`        | #B5E853 |
+| Ring (Light) | `--ring` | #648E1C |
+| Ring (Dark) | `--ring` | #B5E853 |
+| Input boundary (Light) | `--input` | #858585 |
+| Input boundary (Dark) | `--input` | #808080 |
 
 ## Editor-specific Colors
 
@@ -102,10 +106,10 @@ Avoid:
 
 - Target WCAG 2.2 AA.
 - Use dark foreground (#141414) on Lime buttons.
-- Use darker Lime (#527A16) for accent text in Light Theme.
+- Use darker Lime (#466914) for accent text in Light Theme.
 - Do not rely on color alone to communicate states.
 - Support prefers-reduced-motion.
-- Validate contrast ratios before production release.
+- Validate contrast ratios before production release. M07 adjusts semantic text/focus/input colors while preserving the brand palette and decorative borders; see the release QA report for measured pairs and scope.
 - Test canvas overlays against different sprite colors.
 
 ## Design Principles

@@ -72,9 +72,24 @@ export function createPixelJobs({
       const message = 'The frame renders to an empty image.';
       return { status: 'failed', error: { code: 'job-failed', message } };
     }
-    const bitmap = await createImageBitmap(
-      new ImageData(data as Uint8ClampedArray<ArrayBuffer>, width, height),
-    );
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(
+        new ImageData(data as Uint8ClampedArray<ArrayBuffer>, width, height),
+      );
+    } catch (error) {
+      if (cancelled()) return { status: 'cancelled' };
+      return {
+        status: 'failed',
+        error: {
+          code: 'job-failed',
+          message:
+            error instanceof Error
+              ? error.message
+              : 'The rendered frame could not be prepared for display.',
+        },
+      };
+    }
     if (cancelled()) {
       bitmap.close();
       return { status: 'cancelled' };

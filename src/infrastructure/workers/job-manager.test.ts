@@ -131,6 +131,9 @@ describe('job manager', () => {
     expect(workers.ports[1]!.sent.map((s) => s.message)).toMatchObject([
       { type: 'run', id: next.id },
     ]);
+    workers.ports[0]!.events.onError('late terminated worker error');
+    expect(next.state).toBe('running');
+    expect(workers.ports[1]!.terminated).toBe(false);
     workers.ports[1]!.events.onMessage({
       type: 'done',
       id: next.id,
@@ -211,4 +214,34 @@ describe('job manager', () => {
     expect(await queued.result).toEqual({ status: 'cancelled' });
     expect(workers.ports[0]!.terminated).toBe(true);
   });
+});
+
+it('reuses a warm worker and releases it after the idle window', async () => {
+  vi.useFakeTimers();
+  const workers = fakeWorkers();
+  const manager = createJobManager({ spawn: workers.spawn, idleMs: 100 });
+  const first = manager.run('auto-slice', sliceInput);
+  workers.ports[0]!.events.onMessage({
+    type: 'done',
+    id: first.id,
+    output: [],
+  });
+  await first.result;
+  vi.advanceTimersByTime(99);
+  const second = manager.run('auto-slice', sliceInput);
+  expect(workers.ports).toHaveLength(1);
+  vi.advanceTimersByTime(1000);
+  expect(workers.ports[0]!.terminated).toBe(false);
+  workers.ports[0]!.events.onMessage({
+    type: 'done',
+    id: second.id,
+    output: [],
+  });
+  await second.result;
+  vi.advanceTimersByTime(100);
+  expect(workers.ports[0]!.terminated).toBe(true);
+  const third = manager.run('auto-slice', sliceInput);
+  expect(workers.ports).toHaveLength(2);
+  manager.dispose();
+  expect(await third.result).toEqual({ status: 'cancelled' });
 });

@@ -123,3 +123,30 @@ it('disposes subscribers during source loading and permits a later StrictMode re
   expect(jobs.dispose).toHaveBeenCalledTimes(2);
   result.resolve({ status: 'cancelled' });
 });
+
+it('bounds retained source blobs and preserves a new load after a disposed request fails', async () => {
+  const load = vi.fn(async () => new Blob(['source']));
+  const pixels = createWorkspacePixels(load);
+  for (let index = 0; index < 17; index++)
+    await pixels.sourceBlob(String(index));
+  await pixels.sourceBlob('16');
+  expect(load).toHaveBeenCalledTimes(17);
+  await pixels.sourceBlob('0');
+  expect(load).toHaveBeenCalledTimes(18);
+  pixels.dispose();
+  let rejectOld!: (reason: Error) => void;
+  load.mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      rejectOld = reject;
+    }),
+  );
+  const stale = pixels.sourceBlob('x');
+  pixels.dispose();
+  const fresh = pixels.sourceBlob('x');
+  await fresh;
+  rejectOld(new Error('old read failed'));
+  await expect(stale).rejects.toThrow('old read failed');
+  await pixels.sourceBlob('x');
+  expect(load).toHaveBeenCalledTimes(20);
+  pixels.dispose();
+});

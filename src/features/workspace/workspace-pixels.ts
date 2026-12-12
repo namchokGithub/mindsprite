@@ -13,6 +13,9 @@ export function createWorkspacePixels(
 ) {
   const jobs = createPixelJobs();
   const sources = new Map<string, Promise<Blob>>();
+  const sourceSizes = new Map<string, number>();
+  const sourceBudget = 64 * 1024 * 1024;
+  const sourceLimit = 16;
   interface Subscriber {
     finish: (result: Result<ImageBitmap>) => void;
     onProgress?: (fraction: number) => void;
@@ -24,15 +27,38 @@ export function createWorkspacePixels(
   const pending = new Map<string, PendingFrame>();
 
   function sourceBlob(assetId: string): Promise<Blob> {
-    let blob = sources.get(assetId);
-    if (!blob) {
-      blob = loadSource(assetId).then((found) => {
-        if (!found) throw new Error('The source image is no longer available.');
-        return found;
-      });
-      blob.catch(() => sources.delete(assetId));
-      sources.set(assetId, blob);
+    const cached = sources.get(assetId);
+    if (cached) {
+      sources.delete(assetId);
+      sources.set(assetId, cached);
+      return cached;
     }
+    const blob = loadSource(assetId).then((found) => {
+      if (!found) throw new Error('The source image is no longer available.');
+      if (sources.get(assetId) === blob) {
+        sourceSizes.set(assetId, found.size);
+        let bytes = [...sourceSizes.values()].reduce(
+          (sum, size) => sum + size,
+          0,
+        );
+        for (const id of sources.keys()) {
+          if (sources.size <= sourceLimit && bytes <= sourceBudget) break;
+          if (id === assetId) continue;
+          sources.delete(id);
+          bytes -= sourceSizes.get(id) ?? 0;
+          sourceSizes.delete(id);
+        }
+      }
+      return found;
+    });
+    blob.catch(() => {
+      // A failed request from a disposed scope must not delete a newer load.
+      if (sources.get(assetId) === blob) {
+        sources.delete(assetId);
+        sourceSizes.delete(assetId);
+      }
+    });
+    sources.set(assetId, blob);
     return blob;
   }
 
@@ -126,6 +152,7 @@ export function createWorkspacePixels(
       pending.clear();
       jobs.dispose();
       sources.clear();
+      sourceSizes.clear();
     },
   };
 }

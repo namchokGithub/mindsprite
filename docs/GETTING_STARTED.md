@@ -12,6 +12,10 @@ Use **Projects → Open Lime walker** or **Open Blue walker** to explore an edit
 6. Open **Playground**, focus the preview, and use WASD; hold Shift to run. The last pressed held direction wins. Matching Idle/Walk/Run and Up/Down/Left/Right names map automatically; assign other names using the mapping selectors. Speed, scale, mappings and custom background are temporary.
 7. Open **Export Center**. Choose frames or a saved animation, configure output, generate, then download. Static PNG/WebP exports the first frame; ZIP includes numbered PNGs and metadata. GIF/APNG/animated WebP use saved timing and loop settings. WebP encoding requires native browser support. Power-of-two pads the output; the maximum texture setting rejects oversized results. Action/direction grouping puts project-frame groups on separate sheet rows and records them in metadata; a shared frame belongs to the first matching action/direction alphabetically.
 
+Large frame strips and timelines render only their visible window. Use frame jump/move controls to reach or reorder entries outside it; selection still covers the full sequence. Asset Library uses pages of 24 and animation frame controls use pages of 64.
+
+If **Review recovery draft** appears in Workspace or Assets, inspect the saved project-name draft before restoring or discarding it. Cancel keeps it unchanged. A newer edit or saved revision blocks stale recovery; copy the name for manual recovery if necessary. This does not recover unsaved image/animation form fields or undo history.
+
 ## Preferences and keyboard controls
 
 **Settings** contains theme, export defaults, shortcut bindings, and offline status. **Save as defaults** in Export Center saves all its current settings for new sessions. Browser preferences are separate from project backups and remain session-only when localStorage is blocked.
@@ -46,4 +50,4 @@ Current safety limits are not performance guarantees:
 
 Use **About → Send feedback on GitHub** to open the issue form separately. Include browser/version, reproduction steps, expected result and any error message. Sharing private artwork is optional. No feedback or assets are automatically uploaded by the app.
 
-Public deployment, large workload benchmarks and full Firefox/Safari verification remain separate from local Chromium checks.
+See [release validation](RELEASE_VALIDATION.md) for measured large workloads, Chrome/Firefox/WebKit checks, and remaining owner validation. Shipping Safari/Edge and operating-system clipboard permissions still need manual checks on your target devices.

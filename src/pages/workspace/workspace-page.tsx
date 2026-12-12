@@ -19,6 +19,7 @@ import {
 import type { Project } from '@/core/models/project';
 import { fitViewport, zoomAround, type Size } from '@/core/workspace/viewport';
 import { projectRepository } from '@/features/storage/storage';
+import { DraftRecovery } from '@/features/storage/draft-recovery';
 import { StorageStatus } from '@/features/storage/storage-status';
 import { useProjectQuery } from '@/features/projects/use-project-query';
 import { ProjectMenu } from '@/features/projects/project-menu';
@@ -242,6 +243,7 @@ function Workspace({ data }: { data: WorkspaceData }) {
         <ModeSwitcher />
         <div className="flex flex-wrap items-center gap-2">
           <HistoryControls onMessage={setMessage} />
+          <DraftRecovery projectId={project.id} />
           <Button asChild variant="outline" size="sm">
             <Link to={`/projects/${project.id}/assets`}>Manage assets</Link>
           </Button>

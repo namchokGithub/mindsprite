@@ -13,6 +13,10 @@ export function AssetLibrary({ projectId }: { projectId: string }) {
     [projectId],
   );
   const { state, retry } = useProjectQuery(query);
+  const [page, setPage] = useState(0);
+  const count = state.status === 'ready' ? state.data.length : 0;
+  const lastPage = Math.max(0, Math.ceil(count / 24) - 1);
+  const currentPage = Math.min(page, lastPage);
   const [action, setAction] = useState<AssetAction | null>(null);
   const [message, setMessage] = useState('');
   const focusTarget = useRef<HTMLButtonElement | null>(null);
@@ -51,51 +55,82 @@ export function AssetLibrary({ projectId }: { projectId: string }) {
             them in this project.
           </p>
         ) : (
-          <div className="asset-grid">
-            {state.data.map((asset) => (
-              <article
-                key={asset.id}
-                className="project-card"
-                aria-label={asset.name}
+          <>
+            {count > 24 && (
+              <nav
+                aria-label="Asset pages"
+                className="mt-6 flex flex-wrap items-center gap-3 text-sm"
               >
-                <button
-                  type="button"
-                  className="block w-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                  aria-label={`Preview ${asset.name}`}
-                  onClick={(event) => {
-                    focusTarget.current = event.currentTarget;
-                    setAction({ type: 'preview', asset });
-                  }}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={currentPage === 0}
+                  onClick={() => setPage(currentPage - 1)}
                 >
-                  <AssetThumbnail id={asset.id} name={asset.name} />
-                </button>
-                <div className="flex min-w-0 items-start justify-between gap-2 p-3">
-                  <div className="min-w-0">
-                    <h3
-                      className="truncate text-sm font-medium"
-                      title={asset.name}
+                  Previous images
+                </Button>
+                <span role="status">
+                  Images {currentPage * 24 + 1}–
+                  {Math.min(count, (currentPage + 1) * 24)} of {count}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={currentPage >= lastPage}
+                  onClick={() => setPage(currentPage + 1)}
+                >
+                  Next images
+                </Button>
+              </nav>
+            )}
+            <div className="asset-grid">
+              {state.data
+                .slice(currentPage * 24, (currentPage + 1) * 24)
+                .map((asset) => (
+                  <article
+                    key={asset.id}
+                    className="project-card"
+                    aria-label={asset.name}
+                  >
+                    <button
+                      type="button"
+                      className="block w-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                      aria-label={`Preview ${asset.name}`}
+                      onClick={(event) => {
+                        focusTarget.current = event.currentTarget;
+                        setAction({ type: 'preview', asset });
+                      }}
                     >
-                      {asset.name}
-                    </h3>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {asset.width} × {asset.height} px ·{' '}
-                      {asset.type.replace('image/', '').toUpperCase()}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {asset.size.toLocaleString()} bytes
-                    </p>
-                  </div>
-                  <AssetMenu
-                    name={asset.name}
-                    onAction={(type, trigger) => {
-                      focusTarget.current = trigger;
-                      setAction({ type, asset });
-                    }}
-                  />
-                </div>
-              </article>
-            ))}
-          </div>
+                      <AssetThumbnail id={asset.id} name={asset.name} />
+                    </button>
+                    <div className="flex min-w-0 items-start justify-between gap-2 p-3">
+                      <div className="min-w-0">
+                        <h3
+                          className="truncate text-sm font-medium"
+                          title={asset.name}
+                        >
+                          {asset.name}
+                        </h3>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {asset.width} × {asset.height} px ·{' '}
+                          {asset.type.replace('image/', '').toUpperCase()}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {asset.size.toLocaleString()} bytes
+                        </p>
+                      </div>
+                      <AssetMenu
+                        name={asset.name}
+                        onAction={(type, trigger) => {
+                          focusTarget.current = trigger;
+                          setAction({ type, asset });
+                        }}
+                      />
+                    </div>
+                  </article>
+                ))}
+            </div>
+          </>
         ))}
       {message && (
         <p className="mt-4 text-sm text-muted-foreground" role="status">

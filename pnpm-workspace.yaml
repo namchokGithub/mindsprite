@@ -1,3 +1,6 @@
 # pnpm 11 reads project settings from this file rather than .npmrc.
 saveExact: true
 strictPeerDependencies: true
+
+# Keep the same local node_modules layout in development and CI.
+enableGlobalVirtualStore: false

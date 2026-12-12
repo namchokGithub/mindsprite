@@ -26,6 +26,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CopyPlus, ListChecks, Trash2 } from 'lucide-react';
 import type { Frame } from '@/core/models/frame';
+import { useHorizontalWindow } from '@/features/workspace/use-horizontal-window';
 import { moveId, orderWithCopies } from '@/core/sprite/frame-order';
 import { isShortcutBlocked } from '@/features/workspace/keyboard';
 import {
@@ -35,6 +36,7 @@ import {
   useWorkspace,
   useWorkspaceSession,
 } from '@/features/workspace/workspace-context';
+import { Input } from '@/shared/components/ui/input';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/lib/utils';
 import { useFrameEditor, withDraft } from './draft';
@@ -66,11 +68,12 @@ function useFrameActions() {
     const copies = await commands.group(label, async () => {
       const created = await commands.create(
         selectedFrames.map(
-          ({ sourceAssetId, sourceRect, edits, placement }) => ({
+          ({ sourceAssetId, sourceRect, edits, placement, pivot }) => ({
             sourceAssetId,
             sourceRect,
             edits,
             placement,
+            ...(pivot === undefined ? {} : { pivot }),
           }),
         ),
         label,
@@ -259,6 +262,10 @@ export function FrameStripList({
   frames: Frame[];
   renderItem: (frame: Frame, index: number) => ReactNode;
 }) {
+  const { host, window, scrollTo } = useHorizontalWindow(frames.length, 80);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [target, setTarget] = useState('1');
+  const { selection } = useFrames();
   const commands = useFrameCommands();
   const draft = useFrameEditor((state) => state.draft);
   const setNotice = useFrameEditor((state) => state.setNotice);
@@ -284,6 +291,23 @@ export function FrameStripList({
       },
     }),
   );
+  const visibleIndices = Array.from(
+    { length: window.end - window.start },
+    (_, index) => window.start + index,
+  );
+  const draggingIndex = draggingId ? ids.indexOf(draggingId) : -1;
+  if (draggingIndex >= 0 && !visibleIndices.includes(draggingIndex))
+    visibleIndices.push(draggingIndex);
+  visibleIndices.sort((a, b) => a - b);
+  const targetIndex = Number(target) - 1;
+  const targetValid =
+    Number.isInteger(targetIndex) &&
+    targetIndex >= 0 &&
+    targetIndex < ids.length;
+  const jump = () => {
+    if (!targetValid || !host.current) return;
+    scrollTo(targetIndex);
+  };
   const position = (id: UniqueIdentifier) => ids.indexOf(String(id)) + 1;
   const announcements: Announcements = {
     onDragStart: ({ active }) =>
@@ -300,6 +324,7 @@ export function FrameStripList({
       `Moving was cancelled. Frame ${position(active.id)} returned to its place.`,
   };
   const onDragEnd = ({ active, over }: DragEndEvent) => {
+    setDraggingId(null);
     if (!over) return;
     const next = moveId(ids, String(active.id), String(over.id));
     if (!next) return;
@@ -310,33 +335,106 @@ export function FrameStripList({
     });
   };
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={onDragEnd}
-      accessibility={{
-        announcements,
-        screenReaderInstructions: {
-          draggable:
-            'To reorder, press Space to pick up the frame, use the arrow keys to move it, then press Space to drop it or Escape to cancel.',
-        },
-      }}
-    >
-      <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
-        {ids.map((id, index) => {
-          const frame = preview.get(id);
-          if (!frame) return null;
-          return (
-            <SortableFrame
-              key={id}
-              id={id}
-              drafted={!!draft?.placements.has(id)}
+    <>
+      {frames.length > 40 && (
+        <div className="flex flex-wrap items-center gap-2 px-3 text-xs">
+          <label className="flex items-center gap-2">
+            Frame number
+            <Input
+              aria-label="Frame number"
+              type="number"
+              min={1}
+              max={frames.length}
+              className="h-7 w-20"
+              value={target}
+              onChange={(event) => setTarget(event.target.value)}
+            />
+          </label>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!targetValid}
+            onClick={jump}
+          >
+            Show frame
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!targetValid || !selection.activeId}
+            onClick={() => {
+              const next =
+                selection.activeId && ids[targetIndex]
+                  ? moveId(ids, selection.activeId, ids[targetIndex]!)
+                  : null;
+              if (next)
+                commands
+                  .reorder(next)
+                  .then(jump, (error: unknown) =>
+                    setNotice(`Reorder failed: ${errorText(error)}`),
+                  );
+            }}
+          >
+            Move active here
+          </Button>
+          <span className="text-muted-foreground">
+            Showing {window.start + 1}–{window.end} of {ids.length}
+          </span>
+        </div>
+      )}
+      <div
+        ref={host}
+        className="workspace-frames"
+        aria-label="Scrollable frame strip"
+      >
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={({ active }) => setDraggingId(String(active.id))}
+          onDragCancel={() => setDraggingId(null)}
+          onDragEnd={onDragEnd}
+          accessibility={{
+            announcements,
+            screenReaderInstructions: {
+              draggable:
+                'To reorder, press Space to pick up the frame, use the arrow keys to move it, then press Space to drop it or Escape to cancel.',
+            },
+          }}
+        >
+          <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
+            <div
+              className="relative min-h-24 shrink-0"
+              style={{ width: Math.max(0, ids.length * 80 - 8) }}
             >
-              {renderItem(frame, index)}
-            </SortableFrame>
-          );
-        })}
-      </SortableContext>
-    </DndContext>
+              {visibleIndices.map((index) => {
+                const id = ids[index]!;
+                const frame = preview.get(id);
+                if (!frame) return null;
+                return (
+                  <SortableFrame
+                    key={id}
+                    id={id}
+                    drafted={!!draft?.placements.has(id)}
+                  >
+                    {(() => {
+                      const item = renderItem(frame, index);
+                      return isValidElement<ComponentProps<'button'>>(item)
+                        ? cloneElement(item, {
+                            style: {
+                              ...item.props.style,
+                              position: 'absolute',
+                              left: index * 80,
+                            },
+                          })
+                        : item;
+                    })()}
+                  </SortableFrame>
+                );
+              })}
+            </div>
+          </SortableContext>
+        </DndContext>
+      </div>
+    </>
   );
 }

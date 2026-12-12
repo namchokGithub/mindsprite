@@ -75,3 +75,51 @@ it.each(['dispose', 'abort'] as const)(
     expect(freshBitmap.close).toHaveBeenCalledTimes(1);
   },
 );
+
+it('reports bitmap allocation failure as a typed result and permits a retry', async () => {
+  const frame: Frame = {
+    id: 'f',
+    projectId: 'p',
+    sourceAssetId: 's',
+    order: 0,
+    sourceRect: { x: 0, y: 0, width: 1, height: 1 },
+    edits: [],
+    placement: null,
+    createdAt: 0,
+  };
+  vi.stubGlobal(
+    'ImageData',
+    class {
+      constructor(
+        public data: Uint8ClampedArray,
+        public width: number,
+        public height: number,
+      ) {}
+    },
+  );
+  const bitmap: ImageBitmap = { width: 1, height: 1, close: vi.fn() };
+  vi.stubGlobal(
+    'createImageBitmap',
+    vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Bitmap memory unavailable'))
+      .mockResolvedValueOnce(bitmap),
+  );
+  manager.run.mockReturnValue({
+    result: Promise.resolve({
+      status: 'done',
+      output: { width: 1, height: 1, data: new Uint8ClampedArray(4) },
+    }),
+  });
+  const jobs = createPixelJobs();
+  expect(await jobs.renderFrame(frame, new Blob())).toEqual({
+    status: 'failed',
+    error: { code: 'job-failed', message: 'Bitmap memory unavailable' },
+  });
+  expect(await jobs.renderFrame(frame, new Blob())).toEqual({
+    status: 'done',
+    output: bitmap,
+  });
+  jobs.dispose();
+  expect(bitmap.close).toHaveBeenCalledTimes(1);
+});

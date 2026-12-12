@@ -18,6 +18,7 @@ function FrameThumbnail({ frame }: { frame: Frame }) {
   const [failed, setFailed] = useState<Frame | null>(null);
   useEffect(() => {
     const controller = new AbortController();
+    const thumbnail = canvas.current;
     void pixels
       .renderFrame(frame, { signal: controller.signal })
       .then((result) => {
@@ -39,7 +40,13 @@ function FrameThumbnail({ frame }: { frame: Frame }) {
         context.imageSmoothingEnabled = scale < 1;
         context.drawImage(bitmap, 0, 0, element.width, element.height);
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      if (thumbnail) {
+        thumbnail.width = 0;
+        thumbnail.height = 0;
+      }
+    };
   }, [frame, pixels]);
   return failed === frame ? (
     <ImageOff size={20} aria-label="Preview unavailable" />
@@ -105,21 +112,19 @@ export function FrameStrip() {
           No frames yet. Use the Slicer to create frames from a source image.
         </p>
       ) : (
-        <div className="workspace-frames">
-          <FrameStripList
-            frames={frames}
-            renderItem={(frame, index) => (
-              <FrameStripItem
-                key={frame.id}
-                frame={frame}
-                index={index}
-                selected={selection.ids.has(frame.id)}
-                active={selection.activeId === frame.id}
-                onClick={(event) => select(frame.id, gestureFromEvent(event))}
-              />
-            )}
-          />
-        </div>
+        <FrameStripList
+          frames={frames}
+          renderItem={(frame, index) => (
+            <FrameStripItem
+              key={frame.id}
+              frame={frame}
+              index={index}
+              selected={selection.ids.has(frame.id)}
+              active={selection.activeId === frame.id}
+              onClick={(event) => select(frame.id, gestureFromEvent(event))}
+            />
+          )}
+        />
       )}
     </section>
   );

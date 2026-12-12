@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('navigation survives direct links, refresh, and unknown routes', async ({
   page,

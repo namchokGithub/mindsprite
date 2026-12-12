@@ -14,7 +14,7 @@ export default defineConfig([
     'blob-report',
     '.pnpm-store',
   ]),
-  { files: ['**/*.{js,ts,tsx}'], extends: [js.configs.recommended] },
+  { files: ['**/*.{js,mjs,ts,tsx}'], extends: [js.configs.recommended] },
   { files: ['**/*.{ts,tsx}'], extends: [tseslint.configs.recommended] },
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -22,7 +22,7 @@ export default defineConfig([
     extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
   },
   {
-    files: ['*.{js,ts}', 'tests/**/*.ts'],
+    files: ['*.{js,ts}', 'scripts/**/*.{js,mjs,ts}', 'tests/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
 ]);

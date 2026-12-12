@@ -8,11 +8,11 @@ Import sprite sheets, slice individual frames, refine and align them, organize a
 
 ## Project Status
 
-M01–M06 roadmap features are implemented locally, including the full Import → Slice → Refine → Organize → Animate → Export workflow and public beta tools. M06 adds the movement Playground, clipboard/GIF import, advanced editing, WebP/APNG exports, offline access, preferences and built-in examples. The package version remains the development version; no v0.5.0 release or public deployment is implied.
+The v1.0.0 code and release artifacts are prepared locally. M01–M06 provide the Import → Slice → Refine → Organize → Animate → Export workflow; M07 adds measured performance improvements, bounded lists/caches, recovery and conflict checks, production CSP, browser/accessibility checks and license notices.
 
-CI and manual GitHub Pages workflows are prepared. Remote execution, repository Pages settings, large-workload benchmarks and full cross-browser release validation remain to be verified.
+Version `1.0.0` identifies the prepared build. No tag, GitHub Release or production deployment has been created by this work. Review the [validation record](docs/RELEASE_VALIDATION.md), [changelog](CHANGELOG.md) and [release handoff](docs/RELEASE.md) before publication; shipping Edge/Safari, assistive technology, real disk exhaustion and remote Pages verification remain owner checks.
 
-## MVP Features
+## Core Features
 
 - Project creation, asset management, and autosave
 - PNG, JPEG, and WebP image import
@@ -25,7 +25,7 @@ CI and manual GitHub Pages workflows are prepared. Remote execution, repository 
 - Project backup and restore through versioned `.mindsprite` archives
 - IndexedDB persistence with an application-wide limit of 888 MB across all projects, subject to browser quota
 
-## Public beta tools
+## Additional tools
 
 - Four-direction WASD Playground with Idle/Walk/Run mapping, speed and custom backgrounds
 - Clipboard image paste and bounded animated GIF import preserving originals and per-entry timing
@@ -36,6 +36,12 @@ CI and manual GitHub Pages workflows are prepared. Remote execution, repository 
 - Landing, About, Getting started and GitHub feedback entry points
 
 See [Getting started](docs/GETTING_STARTED.md) for controls, workflow and operation limits. Cloud sync, accounts and AI generation services remain outside scope.
+
+## Release hardening
+
+Frame strips and animation timelines render only a viewport window; asset cards use pages of 24 and animation frame controls use pages of 64. Selection and move/jump commands still address the full frame set. Prepared playback timing avoids rebuilding sequences on every tick. Worker lifetime, caches and bitmap ownership are bounded and tested; see the validation record for the oversized-bitmap exception and measured memory scope.
+
+Use **Review recovery draft** in Workspace or Assets to inspect an interrupted saved project-name draft. Restore/discard checks the reviewed snapshot, preserving newer edits from another tab. Production builds enforce CSP and bundle the MIT license plus third-party/font notices, available from About. CI runs the full unit suite and focused Chromium/Firefox/WebKit workflows; deployment remains manual.
 
 ## Current Asset Import
 
@@ -111,7 +117,9 @@ See [Development Guidelines](docs/DEVELOPMENT.md) for formatting, targeted check
 - [Requirements](docs/requirement/REQUIREMENTS.md) — Product scope, technical decisions, architecture, UX, and MVP acceptance criteria
 - [Implementation Plan](docs/requirement/PLAN.md) — Roadmap, milestones, exit criteria, and testing strategy
 - [Design System Colors](docs/design-system/colors.md) — Monochrome Lime palette and theme guidelines
-- [Architecture](docs/architecture/README.md) — Current foundation and planned module boundaries
+- [Architecture](docs/architecture/README.md) — Current module boundaries and persistence/export contracts
+- [Release validation](docs/RELEASE_VALIDATION.md) — Measured workloads, tested environments and limits
+- [Release handoff](docs/RELEASE.md) — Local gates and owner publication steps
 - [Development Guidelines](docs/DEVELOPMENT.md) — Local setup, commands, verification, and deployment handoff
 - [Agent Instructions](AGENTS.md) — Repository conventions and implementation guidance
 

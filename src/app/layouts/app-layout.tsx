@@ -58,7 +58,7 @@ export function AppLayout() {
           />
           <span>Mindsprite</span>
         </NavLink>
-        <span className="version">Public beta</span>
+        <span className="version">v{import.meta.env.VITE_APP_VERSION}</span>
       </header>
       <aside className="app-sidebar">
         <nav

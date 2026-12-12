@@ -16,19 +16,19 @@
   --primary-foreground: #141414;
   --accent: #eaeaea;
   --accent-foreground: #171717;
-  --accent-text: #527a16;
+  --accent-text: #466914;
   --secondary: #eaeaea;
   --secondary-foreground: #171717;
   --card: #ffffff;
   --card-foreground: #171717;
   --popover: #ffffff;
   --popover-foreground: #171717;
-  --input: #d4d4d4;
+  --input: #858585;
   --success: #22c55e;
   --warning: #f59e0b;
-  --destructive: #ef4444;
+  --destructive: #b91c1c;
   --info: #60a5fa;
-  --ring: #b5e853;
+  --ring: #648e1c;
   --canvas-background: #181818;
   --canvas-checker-dark: #292929;
   --canvas-checker-light: #353535;
@@ -61,7 +61,9 @@
   --card-foreground: #f5f5f5;
   --popover: #202020;
   --popover-foreground: #f5f5f5;
-  --input: #383838;
+  --input: #808080;
+  --destructive: #f87171;
+  --ring: #b5e853;
 }
 
 @theme inline {
@@ -102,6 +104,11 @@
 @layer base {
   * {
     @apply border-border;
+  }
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    border-color: var(--input);
   }
   body {
     @apply m-0 min-w-80 bg-background font-sans text-foreground antialiased;
@@ -523,6 +530,10 @@
   }
   .workspace-strip {
     @apply flex min-w-0 flex-col gap-1 border-t bg-surface pb-2;
+  }
+  .workspace-strip > header,
+  .workspace-strip > header > div {
+    flex-wrap: wrap;
   }
   .workspace-frames {
     @apply flex min-h-20 gap-2 overflow-x-auto px-3 py-1;

@@ -97,3 +97,33 @@ it('samples custom per-entry durations in Once, Loop and Ping-pong modes', () =>
   for (const invalid of [[10], [50, 0, 100], [50, 1.5, 100], [50, 60001, 100]])
     expect(() => animationDuration(3, 12, 'loop', invalid)).toThrow();
 });
+
+it('prepared timing matches boundary samples and snapshots custom durations', async () => {
+  const { createPlaybackSampler } = await import('./playback');
+  const durations = [50, 200, 100];
+  for (const mode of ['loop', 'once', 'ping-pong'] as const) {
+    const sampler = createPlaybackSampler(3, 12, mode, durations);
+    expect(sampler.duration).toBe(animationDuration(3, 12, mode, durations));
+    for (const ms of [
+      -1,
+      0,
+      49.99,
+      50,
+      249,
+      250,
+      349,
+      350,
+      550,
+      1e12,
+      Infinity,
+    ])
+      expect(sampler.sample(ms)).toEqual(frameAt(ms, 3, 12, mode, durations));
+  }
+  const sampler = createPlaybackSampler(3, 12, 'loop', durations);
+  durations[0] = 1000;
+  expect(sampler.sample(50).index).toBe(1);
+  expect(createPlaybackSampler(0, 12, 'loop', []).sample(0)).toEqual({
+    index: -1,
+    finished: true,
+  });
+});

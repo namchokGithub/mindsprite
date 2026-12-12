@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('beta editing batches guide slices, trims, erases and restores pixels, and saves pivots and entry timing', async ({
   page,
@@ -122,6 +122,30 @@ test('beta editing batches guide slices, trims, erases and restores pixels, and 
   await expect(
     page.getByRole('status').filter({ hasText: 'Pivot saved.' }),
   ).toBeVisible();
+  // Duplicating a frame must retain its normalized pivot in both the active
+  // frame form and the selected-frames form.
+  await strip.getByRole('button', { name: 'Duplicate', exact: true }).click();
+  await expect(
+    strip.getByRole('button', { name: 'Frame 2', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  const copiedPivots = page.getByRole('group', {
+    name: 'Frame pivot',
+    exact: true,
+  });
+  await expect(copiedPivots).toHaveCount(2);
+  for (const group of await copiedPivots.all()) {
+    await expect(
+      group.getByRole('spinbutton', { name: 'Pivot X (%)', exact: true }),
+    ).toHaveValue('25');
+    await expect(
+      group.getByRole('spinbutton', { name: 'Pivot Y (%)', exact: true }),
+    ).toHaveValue('75');
+  }
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(strip.getByRole('button', { name: /^Frame \d+$/ })).toHaveCount(
+    4,
+  );
+  await strip.getByRole('button', { name: 'Frame 1', exact: true }).click();
   await strip
     .getByRole('button', { name: 'Frame 2', exact: true })
     .click({ modifiers: ['Shift'] });

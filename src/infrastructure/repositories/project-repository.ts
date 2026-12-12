@@ -35,6 +35,25 @@ export class SaveConflictError extends Error {
   }
 }
 
+/** A reviewed recovery snapshot must not erase a newer edit from another tab. */
+function assertDraftUnchanged(
+  actual: ProjectDraft | undefined,
+  expected?: ProjectDraft,
+): void {
+  if (
+    expected &&
+    (!actual ||
+      actual.projectId !== expected.projectId ||
+      actual.sessionId !== expected.sessionId ||
+      actual.baseRevision !== expected.baseRevision ||
+      actual.name !== expected.name ||
+      actual.updatedAt !== expected.updatedAt)
+  )
+    throw new SaveConflictError(
+      'The recovery draft changed. Close this dialog and review the latest draft.',
+    );
+}
+
 function storeSourceAsset(data: SourceAsset): Stored<SourceAsset> {
   const { blob, ...metadata } = data;
   return {
@@ -416,10 +435,12 @@ export class ProjectRepository {
   async commitDraft(
     projectId: string,
     sessionId: string,
+    expectedDraft?: ProjectDraft,
   ): Promise<Stored<Project>> {
     return this.write(async () => {
       const project = await this.db.projects.get(projectId);
       const draft = await this.db.drafts.get(projectId);
+      assertDraftUnchanged(draft, expectedDraft);
       if (!project || !draft)
         throw new Error('Project or recovery draft not found.');
       if (
@@ -474,9 +495,14 @@ export class ProjectRepository {
     });
   }
 
-  async discardDraft(projectId: string, sessionId: string): Promise<void> {
+  async discardDraft(
+    projectId: string,
+    sessionId: string,
+    expectedDraft?: ProjectDraft,
+  ): Promise<void> {
     await this.write(async () => {
       const draft = await this.db.drafts.get(projectId);
+      assertDraftUnchanged(draft, expectedDraft);
       if (draft && draft.sessionId !== sessionId)
         throw new SaveConflictError('Another session owns this draft.');
       await this.db.drafts.delete(projectId);

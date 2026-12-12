@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -10,11 +11,7 @@ import type {
   SpriteAnimation,
   SpriteCollection,
 } from '@/core/models/animation';
-import {
-  frameAt,
-  animationDuration,
-  frameStart,
-} from '@/core/animation/playback';
+import { createPlaybackSampler, frameStart } from '@/core/animation/playback';
 import { animationRepository } from '@/features/storage/storage';
 import { useProjectQuery } from '@/features/projects/use-project-query';
 import {
@@ -49,11 +46,19 @@ export function useAnimationState() {
   const [clock, setClock] = useState({ key: '', playing: false, elapsed: 0 });
   const current =
     clock.key === key ? clock : { key, playing: false, elapsed: 0 };
+  const frameMap = useMemo(
+    () => new Map(frames.map((frame) => [frame.id, frame])),
+    [frames],
+  );
   const count = animation?.frameIds.length ?? 0;
   const fps = animation?.fps ?? 12;
   const mode = animation?.loopMode ?? 'loop';
   const durations = animation?.frameDurationsMs;
-  const sample = frameAt(current.elapsed, count, fps, mode, durations);
+  const playback = useMemo(
+    () => createPlaybackSampler(count, fps, mode, durations),
+    [count, fps, mode, durations],
+  );
+  const sample = playback.sample(current.elapsed);
   const elapsed = useRef(0);
   useEffect(() => {
     elapsed.current = current.elapsed;
@@ -71,11 +76,11 @@ export function useAnimationState() {
     let handle = 0;
     let start: number | undefined;
     const base = elapsed.current;
-    let lastIndex = frameAt(base, count, fps, mode, durations).index;
+    let lastIndex = playback.sample(base).index;
     const tick = (time: number) => {
       start ??= time;
       const next = base + time - start;
-      const { index, finished } = frameAt(next, count, fps, mode, durations);
+      const { index, finished } = playback.sample(next);
       elapsed.current = next;
       if (index !== lastIndex || finished) {
         lastIndex = index;
@@ -93,7 +98,7 @@ export function useAnimationState() {
       cancelAnimationFrame(handle);
       document.removeEventListener('visibilitychange', pause);
     };
-  }, [current.playing, enabled, key, count, fps, mode, durations]);
+  }, [current.playing, enabled, key, count, playback]);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [notice, setNotice] = useState('');
@@ -175,10 +180,9 @@ export function useAnimationState() {
         chooseAnimation(row.id);
       }),
     index: sample.index,
-    frame:
-      frames.find((f) => f.id === animation?.frameIds[sample.index]) ?? null,
+    frame: frameMap.get(animation?.frameIds[sample.index] ?? '') ?? null,
     playing: enabled && current.playing,
-    duration: animationDuration(count, fps, mode, durations),
+    duration: playback.duration,
     play: () => {
       elapsed.current = sample.finished ? 0 : current.elapsed;
       if (count)

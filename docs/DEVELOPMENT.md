@@ -22,6 +22,7 @@ Vite prints the local development URL. Install dependencies with pnpm and preser
 | `pnpm format`       | Format maintained files; inspect the diff afterward |
 | `pnpm test`         | Run the current unit tests                          |
 | `pnpm test:watch`   | Watch unit tests during development                 |
+| `pnpm benchmark`    | Measure deterministic image/timing kernels locally  |
 | `pnpm build`        | Type-check and build the static site into `dist/`   |
 | `pnpm preview`      | Preview the existing production build locally       |
 | `pnpm test:e2e`     | Run Playwright against the production preview       |
@@ -98,9 +99,21 @@ Konva and react-konva are the only dependencies added for Workspace. Schema v2 o
 - If running separate Playwright processes concurrently, give each a distinct `--output=/tmp/<task-results>` and coordinate the preview lifecycle/build. Rebuilding `dist/` during browser checks can invalidate chunks. The normal single-process command needs no override.
 - See [Getting started](GETTING_STARTED.md) for user-facing limits and controls. Large-workload, full browser-matrix and remote Pages verification remain pending; local tests do not establish beta deployment or stable release readiness.
 
+## Stable release validation (M07)
+
+Use [Release handoff](RELEASE.md) for the complete gate and publication commands and [Validation record](RELEASE_VALIDATION.md) for evidence boundaries. M07 authorizes the full suite before release; routine changes continue to use targeted checks.
+
+- `pnpm test` checks current unit/integration modules; `pnpm test:e2e` runs the full Chromium workflows, including the 8192px/1024-frame resource workload, multi-tab conflicts, recovery and failure retries.
+- `MINDSPRITE_CROSS_BROWSER=1 pnpm test:e2e --project=firefox --project=webkit` runs the focused release matrix. Install these engines first. Installed browser channels can be selected with `MINDSPRITE_BROWSER_CHANNELS=chrome,msedge` and `--project=chrome`/`--project=msedge`; no channel is silently substituted.
+- `tests/e2e/fixtures.ts` creates an isolated temporary persistent profile for WebKit to avoid the observed macOS driver's nonpersistent Blob/IndexedDB limitation. It preserves project device options and removes test profiles afterward. Other engines use ordinary isolated contexts. This does not introduce a storage fallback in the product.
+- `pnpm benchmark` reports checksum-consumed CPU kernel observations, not universal thresholds. `--baseline` is a read-only HEAD comparison while optimization is uncommitted; do not treat an optimized HEAD as a historical baseline.
+- `pnpm audit --audit-level high` is a release gate; a clean result is a point-in-time advisory check. The build copies installed production license text into the artifact, including fonts; no runtime dependencies were added for M07.
+- pnpm global virtual storage is explicitly disabled in `pnpm-workspace.yaml` to keep the local node_modules layout consistent in development and CI. Refresh exact dependencies with `pnpm install --frozen-lockfile` after changing the project version; do not disable freshness checks or update dependency versions to fix workspace metadata.
+- CSP and license generation apply to production builds. All font assets are emitted instead of inlined, so `font-src` stays self-only. Vite embeds the package script version into the application header; use `pnpm build` for release artifacts.
+
 ## CI and GitHub Pages handoff
 
-`.github/workflows/ci.yml` runs formatting, lint, type checks, unit tests, a production build, and Chromium behavior tests on pushes and pull requests. It can also be run manually or reused by the deploy workflow.
+`.github/workflows/ci.yml` runs formatting, lint, type checks, unit tests, an advisory audit, a production build, and Chromium plus focused Firefox/WebKit behavior tests on pushes and pull requests. It can also be run manually or reused by the deploy workflow.
 
 `.github/workflows/deploy.yml` is manual-only. After the reviewed changes are committed and pushed by the owner:
 
@@ -109,4 +122,4 @@ Konva and react-konva are the only dependencies added for Workspace. Schema v2 o
 3. Run **Deploy GitHub Pages** from Actions for the intended revision.
 4. Verify the resulting site, images/fonts, direct `#/settings` navigation, refresh behavior, and theme selection at the deployed repository URL.
 
-The workflow re-runs CI before uploading/deploying `dist/`. The build job has read-only repository permissions; only the deploy job receives Pages and OIDC write permissions. No remote workflow, repository setting, or deployment is executed as part of local foundation setup.
+The workflow re-runs CI before uploading/deploying `dist/`. The build job has read-only repository permissions; only the deploy job receives Pages and OIDC write permissions. No remote workflow, repository setting, or deployment is executed as part of local release preparation.

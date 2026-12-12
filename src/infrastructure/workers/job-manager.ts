@@ -52,6 +52,8 @@ export interface JobManagerOptions {
   decodeOnMainThread?(blob: Blob): Promise<RgbaBuffer>;
   /** How long a cancelled job may keep the worker before it is terminated. */
   cancelGraceMs?: number;
+  /** Release an unused worker; the next job lazily respawns it. */
+  idleMs?: number;
 }
 
 interface Job {
@@ -77,10 +79,13 @@ export function createJobManager({
   spawn,
   decodeOnMainThread,
   cancelGraceMs = 250,
+  idleMs = 30_000,
 }: JobManagerOptions) {
   const queue: Job[] = [];
   let nextId = 1;
   let worker: WorkerPort | null = null;
+  let workerEpoch = 0;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
   /** The job occupying the worker; it may already be cancelled. */
   let busy: {
     job: Job;
@@ -103,11 +108,22 @@ export function createJobManager({
   }
 
   function port(): WorkerPort {
-    worker ??= spawn({ onMessage, onError });
+    if (!worker) {
+      const epoch = ++workerEpoch;
+      worker = spawn({
+        onMessage: (message) => {
+          if (epoch === workerEpoch) onMessage(message);
+        },
+        onError: (message) => {
+          if (epoch === workerEpoch) onError(message);
+        },
+      });
+    }
     return worker;
   }
 
   function terminate(): void {
+    workerEpoch++;
     worker?.terminate();
     worker = null;
   }
@@ -133,8 +149,17 @@ export function createJobManager({
 
   function pump(): void {
     if (busy) return;
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = undefined;
     const job = queue.shift();
-    if (!job) return;
+    if (!job) {
+      if (worker)
+        idleTimer = setTimeout(() => {
+          idleTimer = undefined;
+          if (!busy) terminate();
+        }, idleMs);
+      return;
+    }
     transition(job, 'running');
     busy = { job, posted: false };
     const { source } = job.input;
@@ -231,6 +256,8 @@ export function createJobManager({
 
   /** Cancels every job and terminates the worker. Later runs respawn it. */
   function dispose(): void {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = undefined;
     for (const job of [...queue]) cancel(job);
     if (busy) {
       cancel(busy.job);
