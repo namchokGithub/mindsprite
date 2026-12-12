@@ -1,8 +1,8 @@
 # Mindsprite Architecture
 
-## Current implementation (M01 and M02 storage)
+## Current implementation (M01 and M02 storage/projects)
 
-Mindsprite is a static React application built with Vite and TypeScript. It has no backend. The foundation provides an application shell, route navigation, shared UI primitives, design tokens, and theme preferences. The M02 storage foundation adds repositories, quotas, usage UI, and metadata autosave/recovery services. Project management and editing UI are not implemented yet.
+Mindsprite is a static React application built with Vite and TypeScript. It has no backend. The foundation provides an application shell, route navigation, shared UI primitives, design tokens, and theme preferences. The M02 storage foundation adds repositories, quotas, usage UI, and metadata autosave/recovery services. Project Management provides a dashboard and project detail routes. Image import and editing UI are not implemented yet.
 
 ```text
 src/
@@ -12,11 +12,12 @@ src/
     router/        Route composition and missing-page fallback
   pages/
     home/          Overview and planned workflow
-    projects/      Core workspace milestone placeholder
+    projects/      Dashboard and project metadata details
     settings/      Working appearance preferences
   core/models/     Project, source asset, and recovery draft types
   infrastructure/  Dexie schema, repositories, and browser storage APIs
   features/storage/ Autosave service, live usage, and Storage settings
+  features/projects/ Reactive metadata queries, action menus, and dialogs
   shared/
     components/ui/ Locally owned shadcn/ui primitives
     lib/           Shared class-name utility
@@ -76,8 +77,20 @@ The `/settings/storage` page and footer observe database usage through Dexie `li
 - Inspect `getDraft(projectId)` when opening a future editor. On explicit recovery, `AutosaveSession.recover()` transfers draft ownership to a new session; the interrupted writer can no longer commit it. Call `flush()` to commit recovered data, or use `discardDraft()` with its current owner ID to discard it.
 - Failed commits retain the previous saved project and the durable draft for retry/recovery. Revision/session conflicts reject writes instead of overwriting newer work. A stale draft is retained for manual recovery.
 
-Project creation, import, and editor screens will connect these services in their own milestones. There is no hidden demo project or automatic recovery/clear operation on startup.
+Project Management uses the repository for explicit create/rename/duplicate/delete operations. Import and editor screens will connect autosave/recovery services in their own milestones. There is no hidden demo project or automatic recovery/clear operation on startup.
+
+## Project management
+
+The dashboard reads project metadata through a Dexie live query and does not load source Blobs. It supports case-insensitive name search, modification/creation/name sorting, and a Recent view of up to six matching projects ordered by modification time. Opening a project does not change `updatedAt`; Recent means recently modified, not recently opened.
+
+`/projects/:projectId` is a metadata page, not an editor. It reads a consistent snapshot of the project, source asset count, and draft existence. Missing/deleted projects provide a route back to the dashboard. Project images use the existing default Mindsprite asset; there is no custom thumbnail storage or frame-count model yet. Project routes load lazily so their dialog/menu code is not part of the initial overview bundle.
+
+Rename checks the expected saved revision and refuses to overwrite an unresolved recovery draft. Confirmed delete checks the expected revision and atomically removes the project's assets/draft with its usage accounting. Both operations reject a stale dialog rather than silently applying it to a changed project.
+
+Duplicate copies the latest committed metadata and original source Blobs under new project/asset IDs in one budgeted transaction. Blob handles are reused without decoding pixel buffers, but each logical copy is fully counted toward the application limit. No recovery draft is copied. Quota or write failure rolls back the entire copy; deleting it does not affect the original. Future frame/animation tables will need explicit reference remapping when introduced.
+
+Forms and menus use existing Radix primitives, with labelled fields, trapped dialog focus, error feedback, cancel focus restoration, and initial focus on Cancel for destructive confirmation. No project schema or dependencies were added for this feature.
 
 ## Verification boundaries
 
-Vitest covers theme persistence, invalid preferences, and storage failures. Playwright covers navigation, refresh recovery, and theme persistence/system synchronization against a production preview using Chromium. Eight targeted tests with fake-indexeddb cover storage/recovery integrity, and an isolated Chromium run checked the real IndexedDB/Blob and clear-data UI flows. These checks do not certify future processing engines, real disk-exhaustion behavior, accessibility compliance, or Firefox/Safari support. No processing performance targets have been validated yet.
+Vitest covers theme persistence, invalid preferences, and storage failures. Playwright covers navigation, refresh recovery, and theme persistence/system synchronization against a production preview using Chromium. Eleven targeted tests with fake-indexeddb cover storage/recovery and project mutation integrity, and an isolated Chromium run checked the real IndexedDB/Blob and clear-data UI flows. These checks do not certify future processing engines, real disk-exhaustion behavior, accessibility compliance, or Firefox/Safari support. No processing performance targets have been validated yet.

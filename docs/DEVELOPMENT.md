@@ -50,9 +50,13 @@ Run checks relevant to the change. For example, `pnpm test src/app/providers/the
 
 ## Storage verification
 
-Run `pnpm test src/infrastructure/repositories/project-repository.test.ts` for the eight data-integrity cases. These tests opt into Node and create a fresh fake IndexedDB factory for each case; they do not touch real browser project data or allocate an 888 MB fixture. Small injected limits exercise concurrent budget enforcement.
+Run `pnpm test src/infrastructure/repositories/project-repository.test.ts` for the 11 data-integrity and project mutation cases (three added for Project Management). These tests opt into Node and create a fresh fake IndexedDB factory for each case; they do not touch real browser project data or allocate an 888 MB fixture. Small injected limits exercise concurrent budget enforcement.
 
-For manual browser verification, use an isolated browser profile/context and synthetic project data. Open `#/settings/storage` to check quota reporting, the usage meter, and the explicit persistence request. Project/import UI is not implemented yet; future features use the repository and autosave contract documented in [Architecture](architecture/README.md). Verify confirmation cancellation before accepting any clear operation. A storage estimate cannot substitute for testing true disk exhaustion on target browsers.
+For manual browser verification, use an isolated browser profile/context and synthetic project data. Open `#/settings/storage` to check quota reporting, the usage meter, and the explicit persistence request. Project Management is available at `#/projects`, with metadata details at `#/projects/:projectId`. Import/editor UI remains planned; future features use the repository and autosave contract documented in [Architecture](architecture/README.md). Verify confirmation cancellation before accepting any clear operation. A storage estimate cannot substitute for testing true disk exhaustion on target browsers.
+
+## Project Management verification
+
+Use a clean browser context for a short functional check: create a project, reload its detail URL, rename it, duplicate it, then confirm that search/sorting and the Recent view update. Cancel deletion once before confirming deletion of the copy; verify the original remains. Check missing project URLs and keyboard focus returning from dialogs. The existing default thumbnail must load under a repository subpath. Editing tools, custom thumbnails, frame counts, and project archives are not implemented by this step.
 
 ## CI and GitHub Pages handoff
 

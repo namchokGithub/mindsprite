@@ -94,18 +94,26 @@ Storage verification:
 - 8 targeted data-integrity tests cover reopen/Blob preservation, concurrent storage limits, browser quota rejection, transactional rollback, cascading clear, revision/session conflicts, recovery after failed save, and debounced autosave.
 - An isolated Chromium context verified real IndexedDB persistence and recovery, source Blob preservation, clear-data cancellation/confirmation, reactive usage display, and mobile layout.
 - 888 MB means 888,000,000 bytes of project/draft metadata and source Blob payloads; browser database overhead is additional and browser quota remains authoritative.
-- Only the initial schema is defined; no fabricated legacy migration or editor behavior is claimed. Project Management, Asset Management, and Workspace remain separate work below.
+- Only the initial schema is defined; no fabricated legacy migration or editor behavior is claimed. Project Management is covered below; Asset Management and Workspace remain later work.
 
 #### Project Management
 
-- [ ] Implement Project Dashboard
-- [ ] Create Project
-- [ ] Project Thumbnail (default image: `public/images/mindsprite*.png`)
-- [ ] Rename Project
-- [ ] Duplicate Project
-- [ ] Delete Project
-- [ ] Recent Projects
-- [ ] Project Search and Sorting
+- [X] Implement Project Dashboard
+- [X] Create Project
+- [X] Project Thumbnail (default image: `public/images/mindsprite*.png`)
+- [X] Rename Project
+- [X] Duplicate Project
+- [X] Delete Project
+- [X] Recent Projects
+- [X] Project Search and Sorting
+
+Project Management verification:
+
+- Dashboard supports create, rename, duplicate, confirmed delete, name search, and sorting by modification time, creation time, or name. Recent shows up to six matching projects ordered by last modification.
+- Project cards use the existing Mindsprite default thumbnail. `/projects/:projectId` shows saved project metadata and source image count; image import, frame counts, and the editing workspace remain later work.
+- Three additional repository tests cover stale/draft-protected rename/delete, independent source asset duplication, and quota-failure rollback. All 11 storage/repository tests pass.
+- Isolated Chromium verification covered public CRUD flows, persistence after refresh, search/sorting/recent views, dialog focus and cancellation, missing-project handling, and desktop/mobile layouts under a repository subpath.
+- No dependencies or schema changes were required. Duplicate copies saved data and source assets, leaving recovery drafts with the original. Projects with recovery drafts cannot be renamed until the future editor recovery flow resolves them.
 
 #### Asset Management
 

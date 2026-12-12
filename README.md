@@ -8,9 +8,9 @@ The planned workflow is to import sprite sheets, slice individual frames, refine
 
 ## Project Status
 
-The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project management and sprite editing are not available yet. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
+The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project Management now supports project creation, renaming, duplication, confirmed deletion, search, sorting, recent projects, and default thumbnails. Project details open through `#/projects/:projectId`; image import and sprite editing are not available yet. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
 
-The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine → Organize → Animate → Export workflow. The features below are planned, not currently available.
+The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine → Organize → Animate → Export workflow. The list below describes the complete MVP scope; project management and the storage foundation are implemented, while the remaining editing/export workflow is planned.
 
 ## Planned MVP Features
 

@@ -1,10 +1,27 @@
+import { lazy, Suspense } from 'react';
 import { HashRouter, Link, Route, Routes } from 'react-router';
 import { StoragePanel } from '@/features/storage/storage-panel';
 import { AppLayout } from '@/app/layouts/app-layout';
 import { HomePage } from '@/pages/home/home-page';
-import { ProjectsPage } from '@/pages/projects/projects-page';
 import { SettingsPage } from '@/pages/settings/settings-page';
 import { Button } from '@/shared/components/ui/button';
+
+// Keep project dialogs and menus out of the initial overview bundle.
+const ProjectsPage = lazy(() =>
+  import('@/pages/projects/projects-page').then((module) => ({
+    default: module.ProjectsPage,
+  })),
+);
+const ProjectPage = lazy(() =>
+  import('@/pages/projects/project-page').then((module) => ({
+    default: module.ProjectPage,
+  })),
+);
+const projectFallback = (
+  <div className="page-container" role="status">
+    Loading projects…
+  </div>
+);
 
 export function AppRouter() {
   return (
@@ -12,7 +29,22 @@ export function AppRouter() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
-          <Route path="projects" element={<ProjectsPage />} />
+          <Route
+            path="projects"
+            element={
+              <Suspense fallback={projectFallback}>
+                <ProjectsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="projects/:projectId"
+            element={
+              <Suspense fallback={projectFallback}>
+                <ProjectPage />
+              </Suspense>
+            }
+          />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="settings/storage" element={<StoragePanel />} />
           <Route

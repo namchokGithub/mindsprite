@@ -224,3 +224,101 @@ it('autosaves the latest edit once after the debounce delay', async () => {
     session.dispose();
   }
 });
+
+it('renames only the expected revision and preserves pending recovery drafts', async () => {
+  const project = await repo.createProject('Original');
+  const renamed = await repo.renameProject(
+    project.id,
+    'Renamed',
+    project.revision,
+  );
+  expect(renamed).toMatchObject({ name: 'Renamed', revision: 1 });
+  await expect(repo.renameProject(project.id, 'Stale edit', 0)).rejects.toThrow(
+    /changed/i,
+  );
+  await repo.stageDraft({
+    projectId: project.id,
+    sessionId: 'editor',
+    baseRevision: 1,
+    name: 'Recover me',
+    updatedAt: Date.now(),
+  });
+  const usage = await repo.getUsage();
+  await expect(
+    repo.renameProject(project.id, 'Overwrite draft', 1),
+  ).rejects.toThrow(/draft/i);
+  expect((await repo.getDraft(project.id))?.name).toBe('Recover me');
+  expect((await repo.getProject(project.id))?.name).toBe('Renamed');
+  expect(await repo.getUsage()).toEqual(usage);
+  await expect(repo.clearProjectData(project.id, 0)).rejects.toThrow(
+    /changed/i,
+  );
+  expect(await repo.getProject(project.id)).toBeDefined();
+});
+
+it('duplicates committed source assets with new identities and leaves the original draft untouched', async () => {
+  const original = await repo.createProject('Original');
+  await repo.addSourceAsset({
+    id: 'original-source',
+    projectId: original.id,
+    name: 'slime.png',
+    blob: new Blob(['pixels'], { type: 'image/png' }),
+    width: 1,
+    height: 1,
+  });
+  await repo.stageDraft({
+    projectId: original.id,
+    sessionId: 'editor',
+    baseRevision: 0,
+    name: 'Unsaved name',
+    updatedAt: Date.now(),
+  });
+  const copy = await repo.duplicateProject(original.id, 'Copy');
+  expect(copy.id).not.toBe(original.id);
+  expect(copy).toMatchObject({ name: 'Copy', revision: 0 });
+  expect(await repo.getDraft(copy.id)).toBeUndefined();
+  const assets = await db.assets.where('projectId').equals(copy.id).toArray();
+  expect(assets).toHaveLength(1);
+  expect(assets[0]?.id).not.toBe('original-source');
+  expect(await assets[0]?.blob.text()).toBe('pixels');
+  await repo.clearProjectData(copy.id, copy.revision);
+  expect(await repo.getProject(original.id)).toEqual(original);
+  expect(
+    await (await repo.getSourceAsset('original-source'))?.blob.text(),
+  ).toBe('pixels');
+  expect((await repo.getDraft(original.id))?.name).toBe('Unsaved name');
+  const rows = [
+    ...(await db.projects.toArray()),
+    ...(await db.assets.toArray()),
+    ...(await db.drafts.toArray()),
+  ];
+  expect((await repo.getUsage()).bytes).toBe(
+    rows.reduce((sum, row) => sum + row.bytes, 0),
+  );
+});
+
+it('rolls back the entire duplicate when the storage budget cannot fit its assets', async () => {
+  const project = await repo.createProject('Original');
+  await repo.addSourceAsset({
+    id: 'source',
+    projectId: project.id,
+    name: 'slime.png',
+    blob: new Blob(['x'.repeat(500)]),
+    width: 1,
+    height: 1,
+  });
+  const before = await repo.getUsage();
+  repo = new ProjectRepository(db, {
+    estimate: async () => null,
+    limitBytes: before.bytes + 1,
+  });
+  await expect(repo.duplicateProject(project.id, 'No space')).rejects.toThrow(
+    /limit/i,
+  );
+  expect(await db.projects.count()).toBe(1);
+  expect(await db.assets.count()).toBe(1);
+  expect((await repo.getUsage()).bytes).toBe(before.bytes);
+  expect((await repo.listProjects()).map((item) => item.id)).toEqual([
+    project.id,
+  ]);
+});

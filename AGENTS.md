@@ -15,7 +15,7 @@ Shared instructions for AI coding agents working in this repository, regardless 
 
 - **Project:** Mindsprite — Slice. Animate. Export.
 - **Description:** A lightweight, privacy-first, browser-based sprite management toolkit for game developers, pixel artists, and AI-assisted game creators.
-- **Current State:** M01 application foundation (v0.0.1) is implemented locally: the application shell, Overview/Projects/Appearance routes, semantic tokens, theme preferences, and tooling. The Projects page is a milestone placeholder, not project management. CI and manual Pages deployment workflows are prepared; remote runs and repository Pages setup remain unverified. M02 Storage & Persistence is implemented as repositories, quota/accounting, Storage UI, and metadata autosave/recovery services. Project CRUD UI, assets import UI, and editor integration remain planned.
+- **Current State:** M01 application foundation (v0.0.1) is implemented locally: the application shell, Overview/Projects/Appearance routes, semantic tokens, theme preferences, and tooling. Project Management now provides a reactive dashboard, create/rename/duplicate/delete, default thumbnails, search/sort/recent views, and project metadata routes. CI and manual Pages deployment workflows are prepared; remote runs and repository Pages setup remain unverified. M02 Storage & Persistence is implemented as repositories, quota/accounting, Storage UI, and metadata autosave/recovery services. Asset import UI, editor integration, frame counts, custom thumbnails, and project archive import/export remain planned.
 - **Planned Core Workflow:** Import → Slice → Refine → Organize → Animate → Export.
 - **Planned MVP (v0.4.0):** Project and asset management, local persistence, shared editor workspace, grid/manual/auto slicing, basic image editing and background removal, frame alignment, undo/redo, animation and directions, sprite sheet generation, PNG/GIF/ZIP/JSON export, and project backup/restore.
 - **Outside MVP:** AI image generation, local AI background removal, cloud sync, authentication, collaboration, marketplace, advanced drawing, skeletal animation, 3D assets, animation state machines, advanced atlas packing, engine-specific exporters, and a full mobile editor.
@@ -76,10 +76,11 @@ mindsprite/
   .github/workflows/        CI and manual Pages deployment
   src/
     app/                    Layout, providers/theme store, hash router
-    pages/                  Overview, Projects placeholder, Appearance
+    pages/                  Overview, Projects dashboard/details, Appearance
     core/models/            Minimal project, source asset, and draft types
     infrastructure/         IndexedDB schema, repository, browser storage APIs
     features/storage/       Autosave/recovery, usage display, Storage settings
+    features/projects/      Metadata queries, project menus and dialogs
     shared/                 Local shadcn/ui components and utilities
     styles/                 Tailwind v4 and semantic design tokens
     main.tsx                React entry point
@@ -193,7 +194,7 @@ These rules apply to the foundation and guide later milestones; processing engin
 
 ### Project Testing Policy
 
-Vitest is configured for colocated `src/**/*.test.ts` using jsdom. Current unit tests cover theme preferences, persistence, invalid values, and blocked storage. Playwright tests in `tests/e2e/` cover routing/refresh and theme persistence/system synchronization against a production preview in Chromium. Eight isolated storage integration tests additionally cover transactions, concurrent limits, quota errors, deletion, save conflicts, autosave, and recovery; the real IndexedDB flow was also checked in a temporary Chromium context. Broader pipeline, performance, and cross-browser coverage remains planned. The strategy below does not replace the approval and UI-only restrictions above.
+Vitest is configured for colocated `src/**/*.test.ts` using jsdom. Current unit tests cover theme preferences, persistence, invalid values, and blocked storage. Playwright tests in `tests/e2e/` cover routing/refresh and theme persistence/system synchronization against a production preview in Chromium. Eleven isolated storage/repository tests cover transactions, concurrent limits, quota errors, deletion, save conflicts, autosave, and recovery, with added checks for draft-protected rename and atomic duplication; the real IndexedDB flow was also checked in a temporary Chromium context. Broader pipeline, performance, and cross-browser coverage remains planned. The strategy below does not replace the approval and UI-only restrictions above.
 
 - Prioritize deterministic unit tests for critical image processing, slicing, alignment, animation timing, storage calculations, validation, export metadata, and history commands.
 - Planned integration coverage includes database/repositories, persistence, imports, worker communication, processing/export pipelines, and backup/restore.

@@ -59,7 +59,7 @@ export function AppLayout() {
             <NavLink
               key={to}
               to={to}
-              end
+              end={to !== '/projects'}
               className={({ isActive }) =>
                 cn('nav-item', isActive && 'nav-item-active')
               }

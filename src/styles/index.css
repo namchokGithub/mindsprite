@@ -356,3 +356,39 @@
     scroll-behavior: auto !important;
   }
 }
+
+@layer components {
+  .project-toolbar {
+    @apply mb-6 flex flex-wrap items-center gap-3;
+  }
+  .project-sort {
+    @apply h-9 max-w-full rounded-md border bg-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50;
+  }
+  .project-grid {
+    @apply grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3;
+  }
+  .project-card {
+    @apply min-w-0 overflow-hidden rounded-lg border bg-surface;
+  }
+  .project-thumbnail {
+    @apply flex h-40 items-center justify-center border-b bg-background;
+  }
+  .project-thumbnail img {
+    @apply size-24 object-contain;
+  }
+  .project-menu {
+    @apply z-50 min-w-40 rounded-md border bg-popover p-1 text-popover-foreground shadow-md;
+  }
+  .project-menu-item {
+    @apply flex cursor-default items-center gap-2 rounded-sm px-3 py-2 text-sm outline-none data-highlighted:bg-accent;
+  }
+  .project-dialog-overlay {
+    @apply fixed inset-0 z-50 bg-black/60;
+  }
+  .project-dialog {
+    @apply fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-1/2 overflow-y-auto rounded-lg border bg-surface p-6 text-foreground shadow-lg;
+  }
+  .project-summary {
+    @apply flex flex-wrap items-center gap-8 rounded-lg border bg-surface p-6;
+  }
+}

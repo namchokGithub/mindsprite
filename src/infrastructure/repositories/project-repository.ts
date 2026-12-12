@@ -31,6 +31,14 @@ function metadataBytes(value: unknown): number {
   return new TextEncoder().encode(JSON.stringify(value)).byteLength;
 }
 
+function storeSourceAsset(data: SourceAsset): Stored<SourceAsset> {
+  const { blob, ...metadata } = data;
+  return {
+    ...data,
+    bytes: blob.size + metadataBytes({ ...metadata, type: blob.type }),
+  };
+}
+
 function validateName(name: string): void {
   if (!name.trim() || name.length > 200)
     throw new Error('Name must contain 1–200 characters.');
@@ -118,6 +126,104 @@ export class ProjectRepository {
     return this.db.drafts.get(projectId);
   }
 
+  listProjects(): Promise<Stored<Project>[]> {
+    return this.db.projects.orderBy('updatedAt').reverse().toArray();
+  }
+
+  async getProjectOverview(id: string) {
+    return this.db.transaction(
+      'r',
+      [this.db.projects, this.db.assets, this.db.drafts],
+      async () => {
+        const project = await this.db.projects.get(id);
+        if (!project) return undefined;
+        return {
+          project,
+          sourceAssetCount: await this.db.assets
+            .where('projectId')
+            .equals(id)
+            .count(),
+          hasDraft: Boolean(await this.db.drafts.get(id)),
+        };
+      },
+    );
+  }
+
+  async renameProject(
+    id: string,
+    name: string,
+    expectedRevision: number,
+  ): Promise<Stored<Project>> {
+    validateName(name);
+    return this.write(async () => {
+      const project = await this.db.projects.get(id);
+      if (!project) throw new Error('Project not found.');
+      if (project.revision !== expectedRevision)
+        throw new SaveConflictError(
+          'The project changed. Close this dialog and try again with the latest version.',
+        );
+      if (await this.db.drafts.get(id))
+        throw new SaveConflictError(
+          'This project has a recovery draft. Its name is protected until that draft is recovered or discarded in the editor.',
+        );
+      const data: Project = {
+        id,
+        name: name.trim(),
+        createdAt: project.createdAt,
+        updatedAt: Date.now(),
+        revision: project.revision + 1,
+      };
+      const row = { ...data, bytes: metadataBytes(data) };
+      await this.db.projects.put(row);
+      return { result: row, delta: row.bytes - project.bytes };
+    });
+  }
+
+  async duplicateProject(
+    sourceId: string,
+    name: string,
+  ): Promise<Stored<Project>> {
+    validateName(name);
+    return this.write(async () => {
+      if (!(await this.db.projects.get(sourceId)))
+        throw new Error('Project not found.');
+      const now = Date.now();
+      const data: Project = {
+        id: crypto.randomUUID(),
+        name: name.trim(),
+        createdAt: now,
+        updatedAt: now,
+        revision: 0,
+      };
+      const copy = { ...data, bytes: metadataBytes(data) };
+      await this.db.projects.add(copy);
+      let delta = copy.bytes;
+      // Keep only source keys in memory; reuse immutable Blob handles instead of
+      // decoding or copying pixel buffers. The full logical payload is budgeted.
+      const keys = await this.db.assets
+        .where('projectId')
+        .equals(sourceId)
+        .primaryKeys();
+      for (const key of keys) {
+        const source = await this.db.assets.get(key);
+        if (!source) throw new Error('A source asset is missing.');
+        const asset = storeSourceAsset({
+          id: crypto.randomUUID(),
+          projectId: copy.id,
+          name: source.name,
+          blob: source.blob,
+          width: source.width,
+          height: source.height,
+          createdAt: now,
+        });
+        await this.db.assets.add(asset);
+        delta += asset.bytes;
+      }
+      // Recovery drafts belong to the original session and are never duplicated.
+      return { result: copy, delta };
+    });
+  }
+
   async getUsage(): Promise<StorageUsage> {
     return this.db.transaction(
       'r',
@@ -159,11 +265,7 @@ export class ProjectRepository {
     )
       throw new Error('Invalid source asset.');
     const data = { ...input, createdAt: Date.now() };
-    const { blob, ...metadata } = data;
-    const row = {
-      ...data,
-      bytes: blob.size + metadataBytes({ ...metadata, type: blob.type }),
-    };
+    const row = storeSourceAsset(data);
     await this.write(async () => {
       if (!(await this.db.projects.get(input.projectId)))
         throw new Error('Project not found.');
@@ -271,9 +373,19 @@ export class ProjectRepository {
     });
   }
 
-  async clearProjectData(projectId: string): Promise<void> {
+  async clearProjectData(
+    projectId: string,
+    expectedRevision?: number,
+  ): Promise<void> {
     await this.write(async () => {
       const project = await this.db.projects.get(projectId);
+      if (
+        expectedRevision !== undefined &&
+        (!project || project.revision !== expectedRevision)
+      )
+        throw new SaveConflictError(
+          'The project changed. Review its latest version before deleting.',
+        );
       const draft = await this.db.drafts.get(projectId);
       let assetBytes = 0;
       await this.db.assets
