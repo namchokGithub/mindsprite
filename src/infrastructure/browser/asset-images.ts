@@ -51,7 +51,7 @@ async function decodeImage(blob: Blob): Promise<DecodedImage> {
 }
 
 // Import checks and visible thumbnails share one decode queue to bound memory.
-function withDecodedImage<T>(
+export function withDecodedImage<T>(
   blob: Blob,
   signal: AbortSignal | undefined,
   work: (image: DecodedImage) => Promise<T> | T,

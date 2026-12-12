@@ -1,5 +1,6 @@
 import type { WorkspaceRecord } from '../../core/workspace/layout';
 import Dexie, { type DexieOptions, type Table } from 'dexie';
+import type { Frame } from '../../core/models/frame';
 import type {
   Project,
   ProjectDraft,
@@ -12,6 +13,7 @@ export class StorageDatabase extends Dexie {
   assets: Table<Stored<SourceAsset>, string>;
   drafts: Table<Stored<ProjectDraft>, string>;
   workspaces: Table<Stored<WorkspaceRecord>, string>;
+  frames: Table<Stored<Frame>, string>;
   usage: Table<{ id: string; bytes: number }, string>;
 
   constructor(name = 'mindsprite', options?: DexieOptions) {
@@ -25,6 +27,11 @@ export class StorageDatabase extends Dexie {
     });
     // v2 adds a new empty store; v1 records and usage totals remain untouched.
     this.version(2).stores({ workspaces: 'projectId' });
+    // v3 adds an empty frames store; frames reference source assets by ID.
+    this.version(3).stores({
+      frames: 'id, projectId, sourceAssetId, [projectId+order]',
+    });
+    this.frames = this.table('frames');
     this.workspaces = this.table('workspaces');
     this.projects = this.table('projects');
     this.assets = this.table('assets');

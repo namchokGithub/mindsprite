@@ -55,17 +55,24 @@ IndexedDB is the source of truth for persisted project metadata, source assets, 
 
 ## Storage and persistence (M02)
 
-`StorageDatabase` registers schema v2 in the `mindsprite` database, retaining the original v1 declaration:
+`StorageDatabase` registers schema v3 in the `mindsprite` database, retaining the original v1 and v2 declarations:
 
-| Table        | Key / indexes     | Purpose                                               |
-| ------------ | ----------------- | ----------------------------------------------------- |
-| `projects`   | `id`, `updatedAt` | Project name, timestamps, and revision                |
-| `assets`     | `id`, `projectId` | Immutable source Blob and image metadata              |
-| `drafts`     | `projectId`       | One durable draft with revision and session ownership |
-| `workspaces` | `projectId`       | Per-project panel widths/collapse state               |
-| `usage`      | `id`              | Transactional total of accounted payload bytes        |
+| Table        | Key / indexes                                           | Purpose                                               |
+| ------------ | ------------------------------------------------------- | ----------------------------------------------------- |
+| `projects`   | `id`, `updatedAt`                                       | Project name, timestamps, and revision                |
+| `assets`     | `id`, `projectId`                                       | Immutable source Blob and image metadata              |
+| `drafts`     | `projectId`                                             | One durable draft with revision and session ownership |
+| `workspaces` | `projectId`                                             | Per-project panel widths/collapse state               |
+| `frames`     | `id`, `projectId`, `sourceAssetId`, `[projectId+order]` | Frame references: source rect, edits, placement       |
+| `usage`      | `id`                                                    | Transactional total of accounted payload bytes        |
 
-v2 adds an initially empty `workspaces` store. Existing v1 projects, assets, drafts, and usage totals remain unchanged; no artificial data transformation is needed. Future schema changes must append versions rather than editing v1/v2 in place. A regression test opens a seeded v1 database through v2 and checks preserved records and accounting.
+v2 adds an initially empty `workspaces` store. Existing v1 projects, assets, drafts, and usage totals remain unchanged; no artificial data transformation is needed. v3 likewise adds an empty `frames` store. Future schema changes must append versions rather than editing earlier declarations in place. Regression tests open seeded v1 and v2 databases through v3 and check preserved records and accounting.
+
+### Frames (M03)
+
+A frame (`core/models/frame.ts`) references a rectangle of one immutable source asset plus an ordered edit list and optional canvas placement. It never copies pixels; renderers re-derive pixels from the source Blob. `FrameRepository` creates, updates, deletes, and reorders frames in batches. Each batch is one budgeted transaction charged as UTF-8 serialized frame metadata, and it updates project recency. Rectangles must be integer, non-empty, and inside a source asset of the same project. Edit lists are not validated by the repository yet. `order` is dense 0..n-1 per project. Delete and reorder rewrite it in the same transaction; reorder must name every frame once, so a stale list is rejected.
+
+Deleting a source asset deletes its frames and closes the order gaps; the delete dialog shows how many frames will go. Project delete and clear-all remove frames. Project duplicate copies frames under new IDs with `projectId` and `sourceAssetId` remapped to the copied assets, counted in the same budget. A limit or quota failure rolls back the whole operation. The budgeted transaction (`storage-ledger.ts`) is shared by both repositories.
 
 All repository writes include the usage ledger in a read/write transaction. Concurrent writers serialize around this ledger. If an operation would exceed 888,000,000 bytes, all its changes roll back. Accounting includes UTF-8 serialized record metadata and source `Blob.size`, including drafts and workspace layouts; the ledger and IndexedDB implementation overhead are excluded. This is an application payload budget, not a measurement of filesystem usage or memory.
 
@@ -93,7 +100,7 @@ The dashboard reads project metadata through a Dexie live query and does not loa
 
 Rename checks the expected saved revision and refuses to overwrite an unresolved recovery draft. Confirmed delete checks the expected revision and atomically removes the project's assets/draft with its usage accounting. Both operations reject a stale dialog rather than silently applying it to a changed project.
 
-Duplicate copies the latest committed metadata and original source Blobs under new project/asset IDs in one budgeted transaction. Blob handles are reused without decoding pixel buffers, but each logical copy is fully counted toward the application limit. No recovery draft is copied. Panel layout is copied under the new project ID and included in accounting. Quota or write failure rolls back the entire copy; deleting it does not affect the original. Future frame/animation tables will need explicit reference remapping when introduced.
+Duplicate copies the latest committed metadata and original source Blobs under new project/asset IDs in one budgeted transaction. Blob handles are reused without decoding pixel buffers, but each logical copy is fully counted toward the application limit. No recovery draft is copied. Panel layout and frames are copied under the new project ID and included in accounting; frames are remapped to the copied assets. Quota or write failure rolls back the entire copy; deleting it does not affect the original. Future animation tables will need explicit reference remapping when introduced.
 
 Forms and menus use existing Radix primitives, with labelled fields, trapped dialog focus, error feedback, cancel focus restoration, and initial focus on Cancel for destructive confirmation. No project schema or dependencies were added for this feature.
 
@@ -105,7 +112,7 @@ The initial guards are 50,000,000 bytes per non-empty file, 8192 px per side, an
 
 `asset-images.ts` serializes native decode work for imports and thumbnails, closes ImageBitmaps in `finally`, and provides an HTMLImageElement/object-URL fallback. Thumbnail canvases are at most 128 px on the longest side and are cleared after PNG encoding. The library observes lightweight metadata, then reads source Blobs only for near-viewport thumbnails or an explicit preview. Offscreen/unmounted thumbnail jobs are cancelled and their URLs revoked; thumbnails are regenerated rather than stored persistently. Pixel editing/worker engines remain M03 work.
 
-Each import is a separate budgeted transaction. Failed files are reported without discarding successful ones. Stop/unmount aborts subsequent work, but cannot undo a transaction already started. No file is uploaded. Rename changes display metadata only; duplicate creates a new source ID with the original Blob; delete requires confirmation and affects only that project/asset. Mutations update project `updatedAt` and ledger accounting atomically while leaving the independent name-draft revision unchanged. Asset rename/delete check the expected name to reject stale dialogs. Future frame references will require explicit deletion/duplication handling once introduced.
+Each import is a separate budgeted transaction. Failed files are reported without discarding successful ones. Stop/unmount aborts subsequent work, but cannot undo a transaction already started. No file is uploaded. Rename changes display metadata only; duplicate creates a new source ID with the original Blob; delete requires confirmation and affects only that project/asset. Mutations update project `updatedAt` and ledger accounting atomically while leaving the independent name-draft revision unchanged. Asset rename/delete check the expected name to reject stale dialogs. Asset delete also deletes frames that reference the asset; asset duplicate does not copy frames.
 
 Asset Management itself introduced no schema or dependency changes; the subsequent Workspace step adds schema v2 and Konva dependencies. Clipboard import, animated formats, folders/tags, duplicate-image detection, bulk selection/actions, persistent thumbnail caching, large-image performance benchmarks, and Firefox/Safari verification are not completed by this step.
 
@@ -118,6 +125,18 @@ A Zustand vanilla store is created per mounted project and contains only selecte
 Panel handles clamp desktop widths to 240–320 px and support pointer capture plus arrow/Home/End keys. Panels stack on small screens and remain collapsible. `useWorkspaceLayout` debounces writes, serializes pending writes, reports failures with retry, and makes a best-effort flush on route unmount. Layout is project-scoped, payload-accounted, copied with the project, and removed by project/all-data deletion. It does not modify project content, name-draft revision, or recency. Selected asset, tool, background and viewport remain session state; panel layout is the persistent setting.
 
 Source image URLs and load handlers are released on selection changes/unmount. React Konva owns and destroys its stage/layers. The checkerboard is CSS view decoration, never image data. `exportSourcePng` decodes the original Blob into a separate native Canvas at source size and returns PNG, independent of Konva, viewport scale/translation, selection outlines, and display DPI. Temporary canvases/bitmaps are released and download URLs are revoked after browser handoff. Source assets are never overwritten.
+
+## Pixel workers (M03)
+
+`infrastructure/workers/` runs heavy pixel work off the main thread with a hand-written message protocol and no added dependency. No UI calls it yet; the slicer and editor screens will own its lifetime.
+
+- `protocol.ts` defines `JobTable`, which maps each job kind (`auto-slice`, `remove-background`, `render-frame`) to its input and output. Requests, responses, and results derive from it. `jobs.ts` holds one worker-side handler per kind that calls the `core/` kernels. A new kind is one table entry plus one handler.
+- `createJobManager` runs jobs one at a time on a single reusable module worker. Serializing bounds peak memory to one decoded source plus its output (a 4096² sheet is 64 MiB per copy), keeps results in submission order, and limits a terminate to the job holding the worker. Each job moves `queued → running → done | failed | cancelled`. Results always resolve: `done` with output, `failed` with a code (`decode-failed`, `job-failed`, `worker-crashed`), or `cancelled`. Progress is forwarded in worker order only while the job is running.
+- Cancel (or an `AbortSignal`) settles the caller's job immediately and stops its progress. The worker receives a cancel flag, but kernels are synchronous, so it only sees the flag between awaits. If the worker is still busy after 250 ms, it is terminated and respawned for the next job. A shared-memory abort flag would need cross-origin isolation, which GitHub Pages cannot provide.
+- The worker decodes Blobs with `createImageBitmap` and `OffscreenCanvas`, reading only a frame's source rect for `render-frame`. It closes bitmaps and zeroes canvases. Without `OffscreenCanvas`, the main thread decodes through the shared asset decode queue and transfers the buffer. Pixel buffers are transferred in both directions, so a sender loses its copy.
+- `createPixelJobs` creates the Vite module worker (`new URL('./pixel.worker.ts', import.meta.url)`), which resolves under the relative `./` base. `renderFrame` caches rendered `ImageBitmap`s in a 64 MiB LRU keyed by source asset, rect, edits, and placement. Evicted bitmaps are closed, so callers draw a returned bitmap immediately and request it again for the next draw. `dispose()` cancels jobs, terminates the worker, and closes cached bitmaps.
+
+Unit tests drive the manager through a fake worker (progress order, queued and running cancel, the terminate fallback, failures, crashes, main-thread decode transfer) and test LRU eviction and disposal. A scratch Chromium harness built with the same Vite settings measured auto-slice on 4096² sheets: no long tasks during worker jobs, and cancel stops progress.
 
 ## Verification boundaries
 

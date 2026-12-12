@@ -174,12 +174,19 @@ Exit Criteria:
 
 #### Processing Engine
 
-- [ ] Implement Independent Image Processing Engine
-- [ ] Implement Web Worker Runtime
-- [ ] Implement Processing Job Management
-- [ ] Implement Progress Tracking
-- [ ] Implement Job Cancellation
-- [ ] Implement Image Resource Cleanup
+- [X] Implement Independent Image Processing Engine
+- [X] Implement Web Worker Runtime
+- [X] Implement Processing Job Management
+- [X] Implement Progress Tracking
+- [X] Implement Job Cancellation
+- [X] Implement Image Resource Cleanup
+
+Processing Engine verification:
+
+- Pure DOM-free kernels in `src/core/image/` and `src/core/sprite/` cover crop, flip, 90° rotation, nearest/bilinear resize, solid background removal (global/contiguous, tolerance), alpha bounds/trim, grid rects with margin/spacing, empty-cell detection, alpha connected-component auto slice, and center/bottom alignment. 34 deterministic unit tests.
+- Schema v3 adds reference-based `frames` (source asset ID, source rect, edit list, placement) with budgeted transactions, dense ordering, asset/project cascade, and duplicate remapping. 7 repository tests.
+- `src/infrastructure/workers/` runs auto-slice, background removal, and frame rendering in a module Web Worker with typed jobs, progress, cancellation (cooperative plus terminate fallback), typed failures, OffscreenCanvas/main-thread decode fallback, and a bounded bitmap cache. 15 unit tests.
+- Measured (Apple M4, headless Chromium, scratch build, 5 runs): 4096² auto slice via worker kept max frame gap at 17–23 ms vs 65–114 ms on the main thread; no worker-attributable long tasks; cancel settles callers within 0.2 ms. The app build emits the worker only once the Slicer UI imports it; Firefox/Safari and the main-thread fallback remain unverified live.
 
 #### Sprite Slicer
 
@@ -219,10 +226,12 @@ Exit Criteria:
 
 #### History
 
-- [ ] Implement Command-based History
+- [X] Implement Command-based History
 - [ ] Undo / Redo
-- [ ] Grouped Operations
-- [ ] History Memory Limit
+- [X] Grouped Operations
+- [X] History Memory Limit
+
+History verification: `src/core/history/` provides a session-only, data-diff undo/redo engine with grouping, a 50-entry limit, serialized apply, and unchanged state on failed persistence (12 unit tests). User-facing Undo / Redo is wired with the editor UI.
 
 Exit Criteria:
 

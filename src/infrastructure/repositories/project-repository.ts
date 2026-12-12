@@ -10,31 +10,25 @@ import type {
   SourceAsset,
   Stored,
 } from '../../core/models/project';
-import {
-  estimateBrowserStorage,
-  type BrowserEstimate,
-} from '../browser/storage-manager';
 import { StorageDatabase } from '../database/storage-database';
-
-// MB is decimal. The budget accounts for persisted payloads, not browser overhead.
-export const APP_STORAGE_LIMIT = 888_000_000;
-
-export class StorageError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = 'StorageError';
-  }
-}
+import {
+  copyProjectFrames,
+  deleteAssetFrames,
+  deleteProjectFrames,
+} from './frame-repository';
+import {
+  budgetedWriter,
+  metadataBytes,
+  touchProject,
+  type BudgetedWrite,
+  type RepositoryOptions,
+} from './storage-ledger';
 
 export class SaveConflictError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'SaveConflictError';
   }
-}
-
-function metadataBytes(value: unknown): number {
-  return new TextEncoder().encode(JSON.stringify(value)).byteLength;
 }
 
 function storeSourceAsset(data: SourceAsset): Stored<SourceAsset> {
@@ -56,76 +50,17 @@ export interface StorageUsage {
   projectCount: number;
 }
 
-interface RepositoryOptions {
-  estimate?: () => Promise<BrowserEstimate | null>;
-  limitBytes?: number;
-}
-
 export class ProjectRepository {
-  private readonly estimate: () => Promise<BrowserEstimate | null>;
+  private readonly write: BudgetedWrite;
   readonly limitBytes: number;
 
   constructor(
     private readonly db: StorageDatabase,
     options: RepositoryOptions = {},
   ) {
-    this.estimate = options.estimate ?? estimateBrowserStorage;
-    this.limitBytes = options.limitBytes ?? APP_STORAGE_LIMIT;
-  }
-
-  /** Browser estimates run before the transaction so it cannot auto-commit early. */
-  private async write<T>(
-    operation: () => Promise<{ result: T; delta: number }>,
-  ): Promise<T> {
-    const baseline = (await this.db.usage.get('total'))?.bytes ?? 0;
-    const estimate = await this.estimate();
-    try {
-      return await this.db.transaction(
-        'rw',
-        [
-          this.db.projects,
-          this.db.assets,
-          this.db.drafts,
-          this.db.usage,
-          this.db.workspaces,
-        ],
-        async () => {
-          const current = (await this.db.usage.get('total'))?.bytes ?? 0;
-          const { result, delta } = await operation();
-          const next = current + delta;
-          if (!Number.isSafeInteger(next) || next < 0)
-            throw new StorageError(
-              'Storage accounting is invalid. Reload before saving.',
-            );
-          if (delta > 0 && next > this.limitBytes)
-            throw new StorageError(
-              'The 888 MB application storage limit has been reached. Clear project data to free space.',
-            );
-          // Include concurrent app growth since the estimate; actual IDB quota errors
-          // remain authoritative because the browser estimate is approximate.
-          if (
-            delta > 0 &&
-            estimate &&
-            Math.max(0, current - baseline) + delta >
-              Math.max(0, estimate.quota - estimate.usage)
-          ) {
-            throw new StorageError(
-              'Browser storage is full. Free disk space or clear project data before saving.',
-            );
-          }
-          await this.db.usage.put({ id: 'total', bytes: next });
-          return result;
-        },
-      );
-    } catch (error) {
-      if (error instanceof Error && error.name === 'QuotaExceededError') {
-        throw new StorageError(
-          'Browser storage is full. Your previous saved data is unchanged.',
-          { cause: error },
-        );
-      }
-      throw error;
-    }
+    const ledger = budgetedWriter(db, options);
+    this.write = ledger.write;
+    this.limitBytes = ledger.limitBytes;
   }
 
   getWorkspaceLayout(
@@ -244,6 +179,7 @@ export class ProjectRepository {
         .where('projectId')
         .equals(sourceId)
         .primaryKeys();
+      const assetIds = new Map<string, string>();
       for (const key of keys) {
         const source = await this.db.assets.get(key);
         if (!source) throw new Error('A source asset is missing.');
@@ -257,8 +193,10 @@ export class ProjectRepository {
           createdAt: now,
         });
         await this.db.assets.add(asset);
+        assetIds.set(source.id, asset.id);
         delta += asset.bytes;
       }
+      delta += await copyProjectFrames(this.db, sourceId, copy.id, assetIds);
       const workspace = await this.db.workspaces.get(sourceId);
       if (workspace) {
         const data: WorkspaceRecord = {
@@ -328,22 +266,6 @@ export class ProjectRepository {
     );
   }
 
-  private async touchProject(projectId: string): Promise<number> {
-    const project = await this.db.projects.get(projectId);
-    if (!project) throw new Error('Project not found.');
-    // Asset edits affect recency, but not the independent name-draft revision.
-    const data: Project = {
-      id: project.id,
-      name: project.name,
-      createdAt: project.createdAt,
-      updatedAt: Date.now(),
-      revision: project.revision,
-    };
-    const row = { ...data, bytes: metadataBytes(data) };
-    await this.db.projects.put(row);
-    return row.bytes - project.bytes;
-  }
-
   private async sourceInProject(
     projectId: string,
     id: string,
@@ -373,7 +295,8 @@ export class ProjectRepository {
       await this.db.assets.put(row);
       return {
         result: undefined,
-        delta: row.bytes - previousBytes + (await this.touchProject(projectId)),
+        delta:
+          row.bytes - previousBytes + (await touchProject(this.db, projectId)),
       };
     });
   }
@@ -398,7 +321,7 @@ export class ProjectRepository {
       await this.db.assets.add(row);
       return {
         result: row,
-        delta: row.bytes + (await this.touchProject(projectId)),
+        delta: row.bytes + (await touchProject(this.db, projectId)),
       };
     });
   }
@@ -413,7 +336,10 @@ export class ProjectRepository {
       await this.db.assets.delete(id);
       return {
         result: undefined,
-        delta: -source.bytes + (await this.touchProject(projectId)),
+        delta:
+          -source.bytes +
+          (await deleteAssetFrames(this.db, projectId, id)) +
+          (await touchProject(this.db, projectId)),
       };
     });
   }
@@ -438,7 +364,7 @@ export class ProjectRepository {
       await this.db.assets.add(row);
       return {
         result: undefined,
-        delta: row.bytes + (await this.touchProject(input.projectId)),
+        delta: row.bytes + (await touchProject(this.db, input.projectId)),
       };
     });
   }
@@ -569,12 +495,12 @@ export class ProjectRepository {
       await this.db.workspaces.delete(projectId);
       return {
         result: undefined,
-        delta: -(
-          (project?.bytes ?? 0) +
-          (draft?.bytes ?? 0) +
-          (workspace?.bytes ?? 0) +
-          assetBytes
-        ),
+        delta:
+          (await deleteProjectFrames(this.db, projectId)) -
+          ((project?.bytes ?? 0) +
+            (draft?.bytes ?? 0) +
+            (workspace?.bytes ?? 0) +
+            assetBytes),
       };
     });
   }
@@ -586,6 +512,7 @@ export class ProjectRepository {
       await this.db.assets.clear();
       await this.db.drafts.clear();
       await this.db.workspaces.clear();
+      await this.db.frames.clear();
       return { result: undefined, delta: -bytes };
     });
   }

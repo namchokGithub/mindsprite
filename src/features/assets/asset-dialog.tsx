@@ -2,7 +2,7 @@ import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
 import { Dialog } from 'radix-ui';
 import type { AssetMetadata } from '@/core/models/project';
 import { useProjectQuery } from '@/features/projects/use-project-query';
-import { projectRepository } from '@/features/storage/storage';
+import { frameRepository, projectRepository } from '@/features/storage/storage';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 import { OriginalAssetImage } from './asset-image';
@@ -28,6 +28,16 @@ function AssetPreview({ id }: { id: string }) {
   if (!state.data)
     return <p role="status">This image is no longer available.</p>;
   return <OriginalAssetImage blob={state.data.blob} name={state.data.name} />;
+}
+
+function FrameCascadeNotice({ id }: { id: string }) {
+  const query = useCallback(
+    () => frameRepository.countFramesForAsset(id),
+    [id],
+  );
+  const { state } = useProjectQuery(query);
+  if (state.status !== 'ready' || state.data === 0) return null;
+  return ` ${state.data} ${state.data === 1 ? 'frame' : 'frames'} made from it will also be deleted.`;
 }
 
 export function AssetDialog({
@@ -136,13 +146,18 @@ export function AssetDialog({
             {title}
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-sm leading-6 break-words text-muted-foreground">
-            {type === 'delete'
-              ? `Permanently delete “${asset.name}” from this project? This cannot be undone. Other copies are kept.`
-              : type === 'rename'
-                ? 'Change the image name. The original pixels stay unchanged.'
-                : type === 'duplicate'
-                  ? 'Create an independent copy of the original image in this project.'
-                  : `${asset.width} × ${asset.height} px · ${asset.type} · ${asset.size.toLocaleString()} bytes · Imported ${new Date(asset.createdAt).toLocaleString()}`}
+            {type === 'delete' ? (
+              <>
+                {`Permanently delete “${asset.name}” from this project? This cannot be undone. Other copies are kept.`}
+                <FrameCascadeNotice id={asset.id} />
+              </>
+            ) : type === 'rename' ? (
+              'Change the image name. The original pixels stay unchanged.'
+            ) : type === 'duplicate' ? (
+              'Create an independent copy of the original image in this project.'
+            ) : (
+              `${asset.width} × ${asset.height} px · ${asset.type} · ${asset.size.toLocaleString()} bytes · Imported ${new Date(asset.createdAt).toLocaleString()}`
+            )}
           </Dialog.Description>
           {type === 'preview' ? (
             <>
