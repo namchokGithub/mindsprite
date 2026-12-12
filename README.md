@@ -8,7 +8,7 @@ The planned workflow is to import sprite sheets, slice individual frames, refine
 
 ## Project Status
 
-Mindsprite is in the planning and design stage. This repository currently contains requirements, an implementation plan, design guidelines, and brand assets. Application code, dependencies, automated tests, and deployment workflows have not been set up yet.
+The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. Project management and sprite editing are not available yet. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
 
 The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine → Organize → Animate → Export workflow. The features below are planned, not currently available.
 
@@ -31,7 +31,7 @@ Offline support and advanced editing tools are planned for public beta after the
 
 Mindsprite is designed to process images, store project data, and generate exports entirely on your device. Original source assets remain unchanged. The planned application requires no backend, cloud storage, or user registration and does not upload user assets or project data to external services.
 
-## Planned Tech Stack
+## Tech Stack
 
 - **Frontend:** TypeScript, React, Vite, and React Router
 - **UI:** Tailwind CSS v4, shadcn/ui, Radix UI, and Lucide React
@@ -41,17 +41,35 @@ Mindsprite is designed to process images, store project data, and generate expor
 - **Testing and tooling:** Vitest, Playwright, ESLint, Prettier, and pnpm
 - **Hosting and CI/CD:** GitHub Pages and GitHub Actions
 
-These tools are specified in the plan and are not installed or configured yet. Hosting will serve the static application; asset processing and project storage will remain in the user's browser.
+The React application, routing, UI foundation, Zustand theme state, and development/test tools are installed. IndexedDB/Dexie, canvas processing, and export libraries remain planned for later milestones. Inter and JetBrains Mono fonts are bundled locally. Hosting serves the static application; future asset processing and project storage will remain in the user's browser.
 
 ## Development
 
-There are no configured install, development, build, or test commands yet. Setup instructions will be added when the application foundation and package scripts exist.
+Use Node.js 24 LTS and pnpm 11.24.0.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+See [Development Guidelines](docs/DEVELOPMENT.md) for formatting, targeted checks, and GitHub Pages setup. The app uses hash routes (for example `#/settings`) so direct links and refresh work on static hosting. Deployment is manual-only; no site has been published by this setup.
 
 ## Documentation
 
 - [Requirements](docs/requirement/REQUIREMENTS.md) — Product scope, technical decisions, architecture, UX, and MVP acceptance criteria
 - [Implementation Plan](docs/requirement/PLAN.md) — Roadmap, milestones, exit criteria, and testing strategy
 - [Design System Colors](docs/design-system/colors.md) — Monochrome Lime palette and theme guidelines
+- [Architecture](docs/architecture/README.md) — Current foundation and planned module boundaries
+- [Development Guidelines](docs/DEVELOPMENT.md) — Local setup, commands, verification, and deployment handoff
 - [Agent Instructions](AGENTS.md) — Repository conventions and implementation guidance
 
 ---

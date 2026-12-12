@@ -1,0 +1,62 @@
+# Development Guidelines
+
+## Prerequisites
+
+Use Node.js 24 LTS (see `.node-version`) and pnpm 11.24.0 (see `package.json`). Node.js 26 or newer is also accepted by the manifest. If pnpm is not already available, install the pinned version using your preferred Node tooling, for example `npm install --global pnpm@11.24.0`.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Vite prints the local development URL. Install dependencies with pnpm and preserve `pnpm-lock.yaml`. Project pnpm settings live in `pnpm-workspace.yaml`.
+
+## Commands
+
+| Command             | Purpose                                             |
+| ------------------- | --------------------------------------------------- |
+| `pnpm dev`          | Start the development server                        |
+| `pnpm typecheck`    | Check app, tooling, and test TypeScript             |
+| `pnpm lint`         | Run ESLint                                          |
+| `pnpm format:check` | Check formatting of maintained files                |
+| `pnpm format`       | Format maintained files; inspect the diff afterward |
+| `pnpm test`         | Run the current unit tests                          |
+| `pnpm test:watch`   | Watch unit tests during development                 |
+| `pnpm build`        | Type-check and build the static site into `dist/`   |
+| `pnpm preview`      | Preview the existing production build locally       |
+| `pnpm test:e2e`     | Run Playwright against the production preview       |
+
+Before the first browser test run:
+
+```sh
+pnpm exec playwright install chromium
+pnpm build
+pnpm test:e2e
+```
+
+Playwright starts the preview server automatically on `127.0.0.1:4173`. On Linux, browser system dependencies may also be needed; CI installs them with `pnpm exec playwright install --with-deps chromium`.
+
+Run checks relevant to the change. For example, `pnpm test src/app/providers/theme-store.test.ts` targets theme logic and `pnpm test:e2e tests/e2e/foundation.spec.ts` targets foundation behavior. Do not add automated tests for purely visual changes. Existing requirements and the palette document are excluded from mass formatting to preserve their original content.
+
+## Implementation conventions
+
+- Read [AGENTS.md](../AGENTS.md), requirements, and the current milestone before changes. Preserve approval, test, and Git rules.
+- Use English identifiers and technical documentation, strict TypeScript, and the `@/` alias for `src/` imports.
+- Keep page composition in `pages/`, application wiring in `app/`, and shared primitives in `shared/`. Future engines and persistence follow the [architecture boundaries](architecture/README.md).
+- Use semantic theme tokens from `src/styles/index.css`. Keep the palette consistent with [colors.md](design-system/colors.md).
+- shadcn/ui is configured through `components.json`; its local Button uses Radix Slot, class-variance-authority, and `cn`. Review any CLI-generated diff and obtain approval before it adds dependencies.
+- Keep project data out of localStorage; its current use is limited to the appearance preference.
+- Handle keyboard focus, recovery paths, cleanup, and browser capability limits. Do not show unfinished editing tools as functional features.
+
+## CI and GitHub Pages handoff
+
+`.github/workflows/ci.yml` runs formatting, lint, type checks, unit tests, a production build, and Chromium behavior tests on pushes and pull requests. It can also be run manually or reused by the deploy workflow.
+
+`.github/workflows/deploy.yml` is manual-only. After the reviewed changes are committed and pushed by the owner:
+
+1. Open repository **Settings → Pages**, and select **GitHub Actions** as the source.
+2. Review the `github-pages` environment and its deployment protection rules.
+3. Run **Deploy GitHub Pages** from Actions for the intended revision.
+4. Verify the resulting site, images/fonts, direct `#/settings` navigation, refresh behavior, and theme selection at the deployed repository URL.
+
+The workflow re-runs CI before uploading/deploying `dist/`. The build job has read-only repository permissions; only the deploy job receives Pages and OIDC write permissions. No remote workflow, repository setting, or deployment is executed as part of local foundation setup.

@@ -1,0 +1,11 @@
+node_modules/
+.pnpm-store/
+dist/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+pnpm-lock.yaml
+# Preserve pre-existing requirements and design documents.
+docs/requirement/
+docs/design-system/colors.md

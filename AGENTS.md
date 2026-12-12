@@ -15,7 +15,7 @@ Shared instructions for AI coding agents working in this repository, regardless 
 
 - **Project:** Mindsprite — Slice. Animate. Export.
 - **Description:** A lightweight, privacy-first, browser-based sprite management toolkit for game developers, pixel artists, and AI-assisted game creators.
-- **Current State:** Planning and design assets only. Application source code, dependency manifests, lockfiles, automated tests, and build/CI configuration are not present yet. Roadmap features and README feature descriptions are not evidence of completed implementation.
+- **Current State:** M01 application foundation (v0.0.1) is implemented locally: the application shell, Overview/Projects/Appearance routes, semantic tokens, theme preferences, and tooling. The Projects page is a milestone placeholder, not project management. CI and manual Pages deployment workflows are prepared; remote runs and repository Pages setup remain unverified. Later roadmap features are not implemented.
 - **Planned Core Workflow:** Import → Slice → Refine → Organize → Animate → Export.
 - **Planned MVP (v0.4.0):** Project and asset management, local persistence, shared editor workspace, grid/manual/auto slicing, basic image editing and background removal, frame alignment, undo/redo, animation and directions, sprite sheet generation, PNG/GIF/ZIP/JSON export, and project backup/restore.
 - **Outside MVP:** AI image generation, local AI background removal, cloud sync, authentication, collaboration, marketplace, advanced drawing, skeletal animation, 3D assets, animation state machines, advanced atlas packing, engine-specific exporters, and a full mobile editor.
@@ -27,24 +27,41 @@ Follow the incremental vertical-slice roadmap: foundation → core workspace →
 
 ## Tech Stack
 
-The following stack is specified in the requirements and plan, but is not installed or configured in this repository yet. A planned dependency does not bypass the Dependency Rules.
+Installed foundation dependencies are verified by `package.json` and `pnpm-lock.yaml`. Items marked planned are not installed yet and do not bypass the Dependency Rules.
 
 - **Language & Frontend:** TypeScript, React, Vite, and React Router; static browser application with no backend.
 - **UI & Styling:** Tailwind CSS v4, shadcn/ui with Radix UI, and Lucide React.
 - **State Management:** Feature-based Zustand stores for application/editor session state.
-- **Rendering & Processing:** Konva.js + React Konva for canvas interaction; native Canvas API and ImageData for image processing; Web Workers and OffscreenCanvas with feature detection and fallbacks.
-- **Persistence:** IndexedDB + Dexie.js for project data and image Blobs.
-- **Validation & Interaction:** Zod and dnd-kit.
-- **Playback & Export:** Custom requestAnimationFrame playback, native Canvas PNG export, gifenc for GIF, and fflate for ZIP/project archives.
+- **Rendering & Processing (planned):** Konva.js + React Konva for canvas interaction; native Canvas API and ImageData for image processing; Web Workers and OffscreenCanvas with feature detection and fallbacks.
+- **Persistence (planned):** IndexedDB + Dexie.js for project data and image Blobs.
+- **Validation & Interaction (planned):** Zod and dnd-kit.
+- **Playback & Export (planned):** Custom requestAnimationFrame playback, native Canvas PNG export, gifenc for GIF, and fflate for ZIP/project archives.
 - **Authentication & External APIs:** None; user assets and project data stay on the user's device.
-- **Testing & Tooling:** Vitest, Testing Library, Playwright, ESLint, and Prettier.
-- **Package Manager:** pnpm, planned for the foundation milestone.
-- **Deployment & CI:** GitHub Pages for static hosting and GitHub Actions for CI/CD are planned. No deployment configuration exists yet.
+- **Testing & Tooling:** Vitest with jsdom, Playwright (Chromium), ESLint, and Prettier. Testing Library is planned and not installed.
+- **Runtime & Package Manager:** Node.js 24 LTS (Node.js 26+ also accepted) and pnpm 11.24.0. pnpm settings live in `pnpm-workspace.yaml`; use the committed lockfile. TypeScript 5.9 is used for compatibility with the installed lint tooling.
+- **Deployment & CI:** GitHub Actions CI and a separate manual-only GitHub Pages workflow are configured under `.github/workflows/`. Remote execution and Pages settings remain pending owner verification. Hash routing and relative Vite assets support static repository hosting.
 - **Later/Evaluation:** Offline/PWA support is planned for public beta; OPFS and PixiJS are evaluation items, not baseline dependencies.
 
 ## Commands
 
-No install, development, build, test, lint, format, or deployment commands are currently configured. After foundation setup, document only commands verified against the actual package scripts and configuration; do not assume script names from the planned tooling.
+Use Node.js 24 LTS and pnpm 11.24.0. See [Development Guidelines](docs/DEVELOPMENT.md) for setup and targeted validation.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+pnpm lint
+pnpm typecheck
+pnpm format:check
+pnpm format
+pnpm test
+pnpm test:watch
+pnpm build
+pnpm preview
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+Build before browser tests; Playwright starts a production preview automatically. `pnpm preview` is a local verification server. Deployment has no local script and is a manual GitHub Actions handoff, not an automatic step.
 
 - Use existing project scripts, tooling, package manager, and lockfile conventions.
 - Respect project-specific testing and command restrictions.
@@ -56,31 +73,31 @@ Existing project content:
 
 ```text
 mindsprite/
-  .gitignore                # Git ignore rules
-  AGENTS.md                 # Shared agent instructions
-  README.md                 # Product overview
-  LICENSE                   # MIT license
+  .github/workflows/        CI and manual Pages deployment
+  src/
+    app/                    Layout, providers/theme store, hash router
+    pages/                  Overview, Projects placeholder, Appearance
+    shared/                 Local shadcn/ui components and utilities
+    styles/                 Tailwind v4 and semantic design tokens
+    main.tsx                React entry point
+  tests/e2e/                Foundation behavior tests
   docs/
-    requirement/
-      REQUIREMENTS.md       # Product, technical, architecture, UX requirements, and MVP acceptance criteria
-      PLAN.md               # Roadmap, milestones, exit criteria, and testing strategy
-      image/REQUIREMENTS/   # Embedded requirement illustrations
-    design-system/
-      colors.md             # Monochrome Lime palette and design guidelines
-  public/images/            # Existing brand images
+    requirement/            REQUIREMENTS.md, PLAN.md, and illustrations
+    design-system/colors.md Monochrome Lime source palette
+    architecture/README.md  Current and planned module boundaries
+    DEVELOPMENT.md          Setup, verification, and Pages handoff
+  public/images/            Existing brand images
+  AGENTS.md                 Shared agent instructions
+  README.md                 Product overview and local setup
+  LICENSE                   MIT license
+  package.json              Dependencies, engines, and scripts
+  pnpm-lock.yaml            Resolved dependencies
+  pnpm-workspace.yaml       pnpm project settings
 ```
 
-Planned application boundaries from REQUIREMENTS.md (not created yet):
+Unit tests live beside the affected module as `*.test.ts`. Tool configuration lives at the repository root, including `components.json`, Vite, TypeScript, ESLint, Prettier, Vitest, and Playwright configuration.
 
-- `src/app/`: Providers, router, and layouts.
-- `src/pages/`: Landing, dashboard, workspace, and settings screens.
-- `src/features/`: Projects, assets, slicer, image editor, frame editor, animation, playground, sprite builder, export, and storage.
-- `src/core/`: Domain models and independent canvas, image, sprite, animation, atlas, export, and history engines.
-- `src/infrastructure/`: Database, repositories, workers, and browser integration.
-- `src/shared/` and `src/styles/`: Shared components/utilities and application styles.
-- `tests/`: Fixtures, integration tests, end-to-end tests, and benchmarks.
-
-Create only directories needed for approved work. Use the actual documentation path `docs/requirement/`; the illustrative requirements tree uses `docs/requirements/`, which does not exist.
+Planned boundaries not created yet: `src/features/` for feature orchestration, `src/core/` for independent domain/processing engines, and `src/infrastructure/` for database/repositories/workers/browser adapters. Create only directories required by approved work; see [Architecture](docs/architecture/README.md). Use the actual path `docs/requirement/`, not the illustrative `docs/requirements/` path in REQUIREMENTS.md.
 
 ## Architecture Rules
 
@@ -97,7 +114,7 @@ Create only directories needed for approved work. Use the actual documentation p
 
 ### Project-Specific Rules
 
-These rules describe the intended implementation, not existing modules:
+These rules apply to the foundation and guide later milestones; processing engines and project persistence are not implemented yet:
 
 - Keep image, sprite, animation, atlas, export, and history engines independent from React and UI components. Separate Konva interaction/rendering from native Canvas processing.
 - Keep original source assets immutable. Represent frame edits through source references, rectangles, transforms, pivots, and operations; reuse frame references rather than duplicating image data.
@@ -173,7 +190,7 @@ These rules describe the intended implementation, not existing modules:
 
 ### Project Testing Policy
 
-No test runner, fixtures, or automated checks are configured yet. PLAN.md defines the intended strategy below; it does not establish that these checks currently exist or replace the approval and UI-only restrictions above.
+Vitest is configured for colocated `src/**/*.test.ts` using jsdom. Current unit tests cover theme preferences, persistence, invalid values, and blocked storage. Playwright tests in `tests/e2e/` cover routing/refresh and theme persistence/system synchronization against a production preview in Chromium. Broader pipeline, performance, and cross-browser coverage remains planned. The strategy below does not replace the approval and UI-only restrictions above.
 
 - Prioritize deterministic unit tests for critical image processing, slicing, alignment, animation timing, storage calculations, validation, export metadata, and history commands.
 - Planned integration coverage includes database/repositories, persistence, imports, worker communication, processing/export pipelines, and backup/restore.
@@ -193,7 +210,7 @@ Until a testing policy is established, ask before adding or updating automated t
 
 - Use REQUIREMENTS.md for feature scope, architecture intent, UX, and proposed limits; use PLAN.md for milestone sequencing, exit criteria, and the Definition of Done; use colors.md for palette and theme guidance.
 - Keep planned, implemented, and verified status distinct. Update affected milestone checkboxes only when the corresponding work is complete and supported by evidence; do not mark the full foundation milestone complete merely because AGENTS.md exists.
-- The requirements list proposed ADRs and design documents; these are not existing files. Create architecture/decision records only when required by the approved work, rather than generating the entire planned documentation tree.
+- Current architecture and development guidance live in `docs/architecture/README.md` and `docs/DEVELOPMENT.md`. The requirements list additional proposed ADRs/design documents that are not created yet; create them only when required by approved work.
 - Report conflicts between source documents instead of silently treating one as an implemented decision.
 - Apply Git Rules even where the plan mentions committing, merging, deployment, or creating a GitHub Release; roadmap entries do not authorize those actions.
 

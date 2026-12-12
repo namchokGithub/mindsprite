@@ -43,21 +43,30 @@ Validate critical technologies before full implementation.
 
 ### M01 — Project Foundation (v0.0.1)
 
-- [ ] Initialize React + Vite + TypeScript
-- [ ] Configure pnpm, ESLint and Prettier
-- [ ] Setup Tailwind CSS v4
-- [ ] Setup shadcn/ui and Lucide React
-- [ ] Implement Monochrome Lime Design Tokens
-- [ ] Implement Dark / Light / System Themes
-- [ ] Setup React Router
-- [ ] Setup Zustand
-- [ ] Create Application Layout
-- [ ] Setup Vitest and Playwright
-- [ ] Setup GitHub Actions
-- [ ] Setup GitHub Pages Deployment
-- [ ] Create Architecture Documentation
+- [x] Initialize React + Vite + TypeScript
+- [x] Configure pnpm, ESLint and Prettier
+- [x] Setup Tailwind CSS v4
+- [x] Setup shadcn/ui and Lucide React
+- [x] Implement Monochrome Lime Design Tokens
+- [x] Implement Dark / Light / System Themes
+- [x] Setup React Router
+- [x] Setup Zustand
+- [x] Create Application Layout
+- [x] Setup Vitest and Playwright
+- [ ] Setup GitHub Actions — workflow prepared; remote run verification pending
+- [ ] Setup GitHub Pages Deployment — manual workflow prepared; repository setup and deployment verification pending
+- [x] Create Architecture Documentation
 - [x] Create AGENTS.md
-- [ ] Create Development Guidelines
+- [x] Create Development Guidelines
+
+Local verification:
+
+- Formatting, ESLint, TypeScript checks, and production build pass.
+- Vitest: 5 theme preference/persistence/error-handling tests pass.
+- Playwright (Chromium): 2 routing and theme behavior tests pass against the production preview.
+- Production preview under `/mindsprite/`: no runtime or asset-loading errors; desktop, light theme, and mobile views inspected.
+- Frozen-lockfile offline install succeeds; no peer dependency conflicts.
+- GitHub workflows have not been run and no site has been deployed. M01 exit criteria remain pending remote CI/Pages verification; see [Development Guidelines](../DEVELOPMENT.md).
 
 Exit Criteria:
 
