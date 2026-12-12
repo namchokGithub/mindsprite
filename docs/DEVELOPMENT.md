@@ -50,13 +50,21 @@ Run checks relevant to the change. For example, `pnpm test src/app/providers/the
 
 ## Storage verification
 
-Run `pnpm test src/infrastructure/repositories/project-repository.test.ts` for the 11 data-integrity and project mutation cases (three added for Project Management). These tests opt into Node and create a fresh fake IndexedDB factory for each case; they do not touch real browser project data or allocate an 888 MB fixture. Small injected limits exercise concurrent budget enforcement.
+Run `pnpm test src/infrastructure/repositories/project-repository.test.ts` for the 13 data-integrity and project/asset mutation cases. These tests opt into Node and create a fresh fake IndexedDB factory for each case; they do not touch real browser project data or allocate an 888 MB fixture. Small injected limits exercise concurrent budget enforcement.
 
-For manual browser verification, use an isolated browser profile/context and synthetic project data. Open `#/settings/storage` to check quota reporting, the usage meter, and the explicit persistence request. Project Management is available at `#/projects`, with metadata details at `#/projects/:projectId`. Import/editor UI remains planned; future features use the repository and autosave contract documented in [Architecture](architecture/README.md). Verify confirmation cancellation before accepting any clear operation. A storage estimate cannot substitute for testing true disk exhaustion on target browsers.
+For manual browser verification, use an isolated browser profile/context and synthetic project data. Open `#/settings/storage` to check quota reporting, the usage meter, and the explicit persistence request. Project Management is available at `#/projects`, with metadata details at `#/projects/:projectId`. Asset import is available within project details; editor UI remains planned; future features use the repository and autosave contract documented in [Architecture](architecture/README.md). Verify confirmation cancellation before accepting any clear operation. A storage estimate cannot substitute for testing true disk exhaustion on target browsers.
 
 ## Project Management verification
 
 Use a clean browser context for a short functional check: create a project, reload its detail URL, rename it, duplicate it, then confirm that search/sorting and the Recent view update. Cancel deletion once before confirming deletion of the copy; verify the original remains. Check missing project URLs and keyboard focus returning from dialogs. The existing default thumbnail must load under a repository subpath. Editing tools, custom thumbnails, frame counts, and project archives are not implemented by this step.
+
+## Asset Management verification
+
+Run `pnpm test src/core/image/image-validation.test.ts src/infrastructure/repositories/project-repository.test.ts` for the 15 focused cases. Header fixtures are intentionally small and test inspection rather than browser decoding. Actual decoding and Canvas behavior are checked in an isolated browser context with synthetic PNG/JPEG/WebP images.
+
+Import several valid images together with a damaged file and a MIME/signature mismatch; verify partial-success feedback. Drop an image, preview the original, reload, and check metadata and unchanged source bytes. Rename, duplicate, cancel deletion, then delete the copy and verify the original is still present. Duplicate the project and verify asset-copy isolation. Scroll thumbnails into/out of view, close previews, and leave the project to check URL cleanup. Also verify the ImageBitmap-unavailable fallback and mobile drop-zone layout.
+
+Maximum-size performance, true disk exhaustion, Firefox/Safari behavior, animated formats, clipboard paste, folders/tags, duplicate-image detection, bulk selection/actions, and persistent thumbnail caching remain unverified or unimplemented as recorded in PLAN.md. Do not mark the broader Workspace/M03 processing milestones complete from these checks.
 
 ## CI and GitHub Pages handoff
 

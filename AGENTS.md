@@ -15,7 +15,7 @@ Shared instructions for AI coding agents working in this repository, regardless 
 
 - **Project:** Mindsprite — Slice. Animate. Export.
 - **Description:** A lightweight, privacy-first, browser-based sprite management toolkit for game developers, pixel artists, and AI-assisted game creators.
-- **Current State:** M01 application foundation (v0.0.1) is implemented locally: the application shell, Overview/Projects/Appearance routes, semantic tokens, theme preferences, and tooling. Project Management now provides a reactive dashboard, create/rename/duplicate/delete, default thumbnails, search/sort/recent views, and project metadata routes. CI and manual Pages deployment workflows are prepared; remote runs and repository Pages setup remain unverified. M02 Storage & Persistence is implemented as repositories, quota/accounting, Storage UI, and metadata autosave/recovery services. Asset import UI, editor integration, frame counts, custom thumbnails, and project archive import/export remain planned.
+- **Current State:** M01 application foundation (v0.0.1) is implemented locally: the application shell, Overview/Projects/Appearance routes, semantic tokens, theme preferences, and tooling. Project Management now provides a reactive dashboard, create/rename/duplicate/delete, default thumbnails, search/sort/recent views, and project metadata routes. CI and manual Pages deployment workflows are prepared; remote runs and repository Pages setup remain unverified. M02 Storage & Persistence is implemented as repositories, quota/accounting, Storage UI, and metadata autosave/recovery services. Asset Management now supports validated static image import, library metadata, temporary thumbnails, original preview, and source rename/duplicate/delete. Editor integration, frame counts, custom project thumbnails, and project archive import/export remain planned.
 - **Planned Core Workflow:** Import → Slice → Refine → Organize → Animate → Export.
 - **Planned MVP (v0.4.0):** Project and asset management, local persistence, shared editor workspace, grid/manual/auto slicing, basic image editing and background removal, frame alignment, undo/redo, animation and directions, sprite sheet generation, PNG/GIF/ZIP/JSON export, and project backup/restore.
 - **Outside MVP:** AI image generation, local AI background removal, cloud sync, authentication, collaboration, marketplace, advanced drawing, skeletal animation, 3D assets, animation state machines, advanced atlas packing, engine-specific exporters, and a full mobile editor.
@@ -32,7 +32,7 @@ Installed foundation dependencies are verified by `package.json` and `pnpm-lock.
 - **Language & Frontend:** TypeScript, React, Vite, and React Router; static browser application with no backend.
 - **UI & Styling:** Tailwind CSS v4, shadcn/ui with Radix UI, and Lucide React.
 - **State Management:** Feature-based Zustand stores for application/editor session state.
-- **Rendering & Processing (planned):** Konva.js + React Konva for canvas interaction; native Canvas API and ImageData for image processing; Web Workers and OffscreenCanvas with feature detection and fallbacks.
+- **Rendering & Processing:** Native Canvas thumbnails and ImageBitmap decoding (HTMLImageElement fallback) are implemented. Konva.js/React Konva, image editing engines, ImageData processing, Web Workers, and OffscreenCanvas remain planned; do not treat the import adapter as the M03 processing engine.
 - **Persistence:** IndexedDB + Dexie.js, schema v1, for projects, immutable source Blobs, recovery drafts, and a transactional usage ledger. Project metadata autosave/recovery is a service ready for future editor integration.
 - **Validation & Interaction (planned):** Zod and dnd-kit.
 - **Playback & Export (planned):** Custom requestAnimationFrame playback, native Canvas PNG export, gifenc for GIF, and fflate for ZIP/project archives.
@@ -78,9 +78,11 @@ mindsprite/
     app/                    Layout, providers/theme store, hash router
     pages/                  Overview, Projects dashboard/details, Appearance
     core/models/            Minimal project, source asset, and draft types
+    core/image/             Bounded static-image header validation
     infrastructure/         IndexedDB schema, repository, browser storage APIs
     features/storage/       Autosave/recovery, usage display, Storage settings
     features/projects/      Metadata queries, project menus and dialogs
+    features/assets/        Import, library, preview, source actions
     shared/                 Local shadcn/ui components and utilities
     styles/                 Tailwind v4 and semantic design tokens
     main.tsx                React entry point
@@ -101,7 +103,7 @@ mindsprite/
 
 Unit tests live beside the affected module as `*.test.ts`. Tool configuration lives at the repository root, including `components.json`, Vite, TypeScript, ESLint, Prettier, Vitest, and Playwright configuration.
 
-The first core models, infrastructure, and storage feature now exist. Processing engines, worker adapters, and other feature modules remain planned. Create only directories required by approved work; see [Architecture](docs/architecture/README.md). Use the actual path `docs/requirement/`, not the illustrative `docs/requirements/` path in REQUIREMENTS.md.
+The first core models, infrastructure, and storage feature now exist. Full processing engines, worker adapters, and other feature modules remain planned. Create only directories required by approved work; see [Architecture](docs/architecture/README.md). Use the actual path `docs/requirement/`, not the illustrative `docs/requirements/` path in REQUIREMENTS.md.
 
 ## Architecture Rules
 
@@ -130,6 +132,7 @@ These rules apply to the foundation and guide later milestones; processing engin
 - Keep export formats behind adapters. Use a versioned `.mindsprite` archive with a JSON manifest; validate archive sizes, schema versions, and references before restoring data.
 - Validate imported image signatures, dimensions, and resource usage, and protect archive imports against excessive decompression. Numerical limits other than the storage policy are proposed targets to validate through technical spikes, not measured guarantees.
 - Follow the Monochrome Lime design reference: compact, canvas-first, desktop-first UI; Dark/Light/System themes; Inter and JetBrains Mono; restrained lime accents and semantic tokens. Reuse standard shadcn/ui components where appropriate.
+- Current imports accept static PNG/JPEG/WebP only, up to 50,000,000 bytes and 8192 px per side / 67,108,864 pixels. Validate headers before decode and keep browser image work bounded; retain original Blob bytes. Thumbnails are transient and are not charged to persistent storage. Animated formats and worker processing remain planned.
 - Target Chrome, Edge, Firefox, and Safari compatibility and WCAG 2.2 AA accessibility. Keep shortcuts context-aware without interfering with text entry, preserve workspace state across editor modes, and provide recoverable loading/error states.
 
 ## Working Conventions
@@ -194,7 +197,7 @@ These rules apply to the foundation and guide later milestones; processing engin
 
 ### Project Testing Policy
 
-Vitest is configured for colocated `src/**/*.test.ts` using jsdom. Current unit tests cover theme preferences, persistence, invalid values, and blocked storage. Playwright tests in `tests/e2e/` cover routing/refresh and theme persistence/system synchronization against a production preview in Chromium. Eleven isolated storage/repository tests cover transactions, concurrent limits, quota errors, deletion, save conflicts, autosave, and recovery, with added checks for draft-protected rename and atomic duplication; the real IndexedDB flow was also checked in a temporary Chromium context. Broader pipeline, performance, and cross-browser coverage remains planned. The strategy below does not replace the approval and UI-only restrictions above.
+Vitest is configured for colocated `src/**/*.test.ts` using jsdom. Current unit tests cover theme preferences, persistence, invalid values, and blocked storage. Playwright tests in `tests/e2e/` cover routing/refresh and theme persistence/system synchronization against a production preview in Chromium. Thirteen isolated storage/repository tests cover transactions, concurrent limits, quota errors, deletion, save conflicts, autosave, and recovery, with added checks for draft-protected rename and atomic duplication; two header-validation tests cover supported formats and rejected inputs. Real IndexedDB and asset import/preview flows were also checked in temporary Chromium contexts, including native-image decode fallback and URL cleanup. Broader pipeline, performance, and cross-browser coverage remains planned. The strategy below does not replace the approval and UI-only restrictions above.
 
 - Prioritize deterministic unit tests for critical image processing, slicing, alignment, animation timing, storage calculations, validation, export metadata, and history commands.
 - Planned integration coverage includes database/repositories, persistence, imports, worker communication, processing/export pipelines, and backup/restore.

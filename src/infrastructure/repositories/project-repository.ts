@@ -1,4 +1,5 @@
 import type {
+  AssetMetadata,
   Project,
   ProjectDraft,
   SourceAsset,
@@ -253,6 +254,118 @@ export class ProjectRepository {
     });
   }
 
+  async listSourceAssets(projectId: string): Promise<AssetMetadata[]> {
+    const assets: AssetMetadata[] = [];
+    await this.db.assets
+      .where('projectId')
+      .equals(projectId)
+      .each((asset) => {
+        assets.push({
+          id: asset.id,
+          projectId: asset.projectId,
+          name: asset.name,
+          width: asset.width,
+          height: asset.height,
+          createdAt: asset.createdAt,
+          type: asset.blob.type,
+          size: asset.blob.size,
+        });
+      });
+    return assets.sort(
+      (a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id),
+    );
+  }
+
+  private async touchProject(projectId: string): Promise<number> {
+    const project = await this.db.projects.get(projectId);
+    if (!project) throw new Error('Project not found.');
+    // Asset edits affect recency, but not the independent name-draft revision.
+    const data: Project = {
+      id: project.id,
+      name: project.name,
+      createdAt: project.createdAt,
+      updatedAt: Date.now(),
+      revision: project.revision,
+    };
+    const row = { ...data, bytes: metadataBytes(data) };
+    await this.db.projects.put(row);
+    return row.bytes - project.bytes;
+  }
+
+  private async sourceInProject(
+    projectId: string,
+    id: string,
+    expectedName?: string,
+  ) {
+    const asset = await this.db.assets.get(id);
+    if (!asset || asset.projectId !== projectId)
+      throw new Error('Asset not found in this project.');
+    if (expectedName !== undefined && asset.name !== expectedName)
+      throw new SaveConflictError(
+        'The asset changed. Close this dialog and review its latest name.',
+      );
+    return asset;
+  }
+
+  async renameSourceAsset(
+    projectId: string,
+    id: string,
+    name: string,
+    expectedName: string,
+  ): Promise<void> {
+    validateName(name);
+    await this.write(async () => {
+      const source = await this.sourceInProject(projectId, id, expectedName);
+      const { bytes: previousBytes, ...data } = source;
+      const row = storeSourceAsset({ ...data, name: name.trim() });
+      await this.db.assets.put(row);
+      return {
+        result: undefined,
+        delta: row.bytes - previousBytes + (await this.touchProject(projectId)),
+      };
+    });
+  }
+
+  async duplicateSourceAsset(
+    projectId: string,
+    id: string,
+    name: string,
+  ): Promise<Stored<SourceAsset>> {
+    validateName(name);
+    return this.write(async () => {
+      const source = await this.sourceInProject(projectId, id);
+      const row = storeSourceAsset({
+        id: crypto.randomUUID(),
+        projectId,
+        name: name.trim(),
+        blob: source.blob,
+        width: source.width,
+        height: source.height,
+        createdAt: Date.now(),
+      });
+      await this.db.assets.add(row);
+      return {
+        result: row,
+        delta: row.bytes + (await this.touchProject(projectId)),
+      };
+    });
+  }
+
+  async deleteSourceAsset(
+    projectId: string,
+    id: string,
+    expectedName: string,
+  ): Promise<void> {
+    await this.write(async () => {
+      const source = await this.sourceInProject(projectId, id, expectedName);
+      await this.db.assets.delete(id);
+      return {
+        result: undefined,
+        delta: -source.bytes + (await this.touchProject(projectId)),
+      };
+    });
+  }
+
   async addSourceAsset(input: Omit<SourceAsset, 'createdAt'>): Promise<void> {
     validateName(input.name);
     if (
@@ -271,7 +384,10 @@ export class ProjectRepository {
         throw new Error('Project not found.');
       // add() deliberately rejects replacement of immutable source bytes.
       await this.db.assets.add(row);
-      return { result: undefined, delta: row.bytes };
+      return {
+        result: undefined,
+        delta: row.bytes + (await this.touchProject(input.projectId)),
+      };
     });
   }
 

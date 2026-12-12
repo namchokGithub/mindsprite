@@ -354,6 +354,8 @@ AP01–AP03 ส่งมอบผ่าน Animation Preview ใน Animation Ed
 | Animation Directions            | 1 / 4 / 8 / Custom          |
 | Project Count                   | ไม่จำกัดภายใน Storage Limit |
 
+Current Asset Management import guards enforce the proposed 50 MB per-file and 8192 × 8192 px limits (50,000,000 bytes; at most 67,108,864 pixels). These are validation limits, not verified performance or browser-memory guarantees. Static PNG/JPEG/WebP files are decoded after header validation; animated formats remain outside the current import implementation.
+
 ## MVP Acceptance Criteria
 
 [ ] สร้าง Project และนำเข้า Sprite Sheet ได้

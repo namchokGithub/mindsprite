@@ -1,8 +1,8 @@
 # Mindsprite Architecture
 
-## Current implementation (M01 and M02 storage/projects)
+## Current implementation (M01 and M02 storage/projects/assets)
 
-Mindsprite is a static React application built with Vite and TypeScript. It has no backend. The foundation provides an application shell, route navigation, shared UI primitives, design tokens, and theme preferences. The M02 storage foundation adds repositories, quotas, usage UI, and metadata autosave/recovery services. Project Management provides a dashboard and project detail routes. Image import and editing UI are not implemented yet.
+Mindsprite is a static React application built with Vite and TypeScript. It has no backend. The foundation provides an application shell, route navigation, shared UI primitives, design tokens, and theme preferences. The M02 storage foundation adds repositories, quotas, usage UI, and metadata autosave/recovery services. Project Management provides a dashboard and project detail routes. Asset Management adds validated static image import, thumbnail/preview UI, and source asset operations. The shared editing workspace is not implemented yet.
 
 ```text
 src/
@@ -15,9 +15,11 @@ src/
     projects/      Dashboard and project metadata details
     settings/      Working appearance preferences
   core/models/     Project, source asset, and recovery draft types
+  core/image/      Static image header validation and resource limits
   infrastructure/  Dexie schema, repositories, and browser storage APIs
   features/storage/ Autosave service, live usage, and Storage settings
   features/projects/ Reactive metadata queries, action menus, and dialogs
+  features/assets/ File import, source library, preview, and action dialogs
   shared/
     components/ui/ Locally owned shadcn/ui primitives
     lib/           Shared class-name utility
@@ -77,13 +79,13 @@ The `/settings/storage` page and footer observe database usage through Dexie `li
 - Inspect `getDraft(projectId)` when opening a future editor. On explicit recovery, `AutosaveSession.recover()` transfers draft ownership to a new session; the interrupted writer can no longer commit it. Call `flush()` to commit recovered data, or use `discardDraft()` with its current owner ID to discard it.
 - Failed commits retain the previous saved project and the durable draft for retry/recovery. Revision/session conflicts reject writes instead of overwriting newer work. A stale draft is retained for manual recovery.
 
-Project Management uses the repository for explicit create/rename/duplicate/delete operations. Import and editor screens will connect autosave/recovery services in their own milestones. There is no hidden demo project or automatic recovery/clear operation on startup.
+Project Management uses the repository for explicit create/rename/duplicate/delete operations. Asset import persists original Blobs through its own atomic repository operations; editor screens will connect autosave/recovery services later. There is no hidden demo project or automatic recovery/clear operation on startup.
 
 ## Project management
 
 The dashboard reads project metadata through a Dexie live query and does not load source Blobs. It supports case-insensitive name search, modification/creation/name sorting, and a Recent view of up to six matching projects ordered by modification time. Opening a project does not change `updatedAt`; Recent means recently modified, not recently opened.
 
-`/projects/:projectId` is a metadata page, not an editor. It reads a consistent snapshot of the project, source asset count, and draft existence. Missing/deleted projects provide a route back to the dashboard. Project images use the existing default Mindsprite asset; there is no custom thumbnail storage or frame-count model yet. Project routes load lazily so their dialog/menu code is not part of the initial overview bundle.
+`/projects/:projectId` provides project metadata and the Asset Library, not an editor. It reads a consistent snapshot of the project, source asset count, and draft existence. Missing/deleted projects provide a route back to the dashboard. Project images use the existing default Mindsprite asset; there is no custom thumbnail storage or frame-count model yet. Project routes load lazily so their dialog/menu code is not part of the initial overview bundle.
 
 Rename checks the expected saved revision and refuses to overwrite an unresolved recovery draft. Confirmed delete checks the expected revision and atomically removes the project's assets/draft with its usage accounting. Both operations reject a stale dialog rather than silently applying it to a changed project.
 
@@ -91,6 +93,18 @@ Duplicate copies the latest committed metadata and original source Blobs under n
 
 Forms and menus use existing Radix primitives, with labelled fields, trapped dialog focus, error feedback, cancel focus restoration, and initial focus on Cancel for destructive confirmation. No project schema or dependencies were added for this feature.
 
+## Asset management
+
+`core/image/image-validation.ts` reads PNG IHDR/chunk boundaries, JPEG frame headers, and WebP VP8/VP8L/VP8X headers. It checks MIME/signature agreement, declared dimensions, and static-format constraints before pixel decoding. The browser decoder then verifies that the payload is renderable and the actual dimensions agree (including JPEG EXIF rotation). This is bounded header inspection, not a custom image decoder or a promise that every malformed file is rejected identically by every browser.
+
+The initial guards are 50,000,000 bytes per non-empty file, 8192 px per side, and 67,108,864 pixels. A missing MIME label is inferred from validated bytes; the MIME label may be normalized without changing the source byte sequence. Filename/display-name length follows the existing 200-character repository limit. APNG/animated WebP are explicitly refused and GIF is unsupported.
+
+`asset-images.ts` serializes native decode work for imports and thumbnails, closes ImageBitmaps in `finally`, and provides an HTMLImageElement/object-URL fallback. Thumbnail canvases are at most 128 px on the longest side and are cleared after PNG encoding. The library observes lightweight metadata, then reads source Blobs only for near-viewport thumbnails or an explicit preview. Offscreen/unmounted thumbnail jobs are cancelled and their URLs revoked; thumbnails are regenerated rather than stored persistently. Pixel editing/worker engines remain M03 work.
+
+Each import is a separate budgeted transaction. Failed files are reported without discarding successful ones. Stop/unmount aborts subsequent work, but cannot undo a transaction already started. No file is uploaded. Rename changes display metadata only; duplicate creates a new source ID with the original Blob; delete requires confirmation and affects only that project/asset. Mutations update project `updatedAt` and ledger accounting atomically while leaving the independent name-draft revision unchanged. Asset rename/delete check the expected name to reject stale dialogs. Future frame references will require explicit deletion/duplication handling once introduced.
+
+Schema v1 and installed dependencies are unchanged. Clipboard import, animated formats, folders/tags, duplicate-image detection, bulk selection/actions, persistent thumbnail caching, large-image performance benchmarks, and Firefox/Safari verification are not completed by this step.
+
 ## Verification boundaries
 
-Vitest covers theme persistence, invalid preferences, and storage failures. Playwright covers navigation, refresh recovery, and theme persistence/system synchronization against a production preview using Chromium. Eleven targeted tests with fake-indexeddb cover storage/recovery and project mutation integrity, and an isolated Chromium run checked the real IndexedDB/Blob and clear-data UI flows. These checks do not certify future processing engines, real disk-exhaustion behavior, accessibility compliance, or Firefox/Safari support. No processing performance targets have been validated yet.
+Vitest covers theme persistence, invalid preferences, and storage failures. Playwright covers navigation, refresh recovery, and theme persistence/system synchronization against a production preview using Chromium. Thirteen targeted tests with fake-indexeddb cover storage/recovery and project/asset mutation integrity, plus two focused header-validation tests, and an isolated Chromium run checked the real IndexedDB/Blob and clear-data UI flows. These checks do not certify future processing engines, real disk-exhaustion behavior, accessibility compliance, or Firefox/Safari support. No processing performance targets have been validated yet.

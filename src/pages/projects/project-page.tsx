@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { AssetLibrary } from '@/features/assets/asset-library';
 import type { Project } from '@/core/models/project';
 import {
   ProjectDialog,
@@ -104,13 +105,7 @@ function ProjectDetails({ projectId }: { projectId: string }) {
                 the draft.
               </p>
             )}
-            <section className="mt-8 border-t pt-6">
-              <h2 className="text-sm font-medium">Your workspace comes next</h2>
-              <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">
-                Your project is ready. Image import and the editing workspace
-                will be available soon.
-              </p>
-            </section>
+            <AssetLibrary projectId={projectId} />
           </>
         ) : (
           <div className="page-heading">

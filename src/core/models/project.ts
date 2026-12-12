@@ -25,4 +25,9 @@ export interface ProjectDraft {
   updatedAt: number;
 }
 
+export type AssetMetadata = Omit<SourceAsset, 'blob'> & {
+  type: string;
+  size: number;
+};
+
 export type Stored<T> = T & { bytes: number };

@@ -8,9 +8,9 @@ The planned workflow is to import sprite sheets, slice individual frames, refine
 
 ## Project Status
 
-The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project Management now supports project creation, renaming, duplication, confirmed deletion, search, sorting, recent projects, and default thumbnails. Project details open through `#/projects/:projectId`; image import and sprite editing are not available yet. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
+The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project Management now supports project creation, renaming, duplication, confirmed deletion, search, sorting, recent projects, and default thumbnails. Project details open through `#/projects/:projectId`; the Asset Library supports static PNG/JPEG/WebP import, drag/drop, thumbnails, original previews, metadata, rename, duplicate, and confirmed deletion. Sprite editing is not available yet. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
 
-The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine → Organize → Animate → Export workflow. The list below describes the complete MVP scope; project management and the storage foundation are implemented, while the remaining editing/export workflow is planned.
+The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine → Organize → Animate → Export workflow. The list below describes the complete MVP scope; project/asset management and the storage foundation are implemented, while the remaining editing/export workflow is planned.
 
 ## Planned MVP Features
 
@@ -26,6 +26,12 @@ The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine 
 - IndexedDB persistence with an application-wide limit of 888 MB across all projects, subject to browser quota
 
 Offline support and advanced editing tools are planned for public beta after the MVP. Cloud sync, user accounts, and AI generation services are outside the MVP scope.
+
+## Current Asset Import
+
+Open a project and use **Choose images** or drop files into its Asset Library. Multiple files are checked and saved individually; a failed image does not roll back successful imports. Import accepts static PNG/JPEG/WebP up to 50 MB per file and 8192 × 8192 pixels. Original bytes are preserved; thumbnails are temporary previews.
+
+Clipboard paste, animated formats, duplicate-image detection, asset folders/tags, and bulk selection/actions are not implemented. The shared editing workspace, slicing, image editing, animation, export, and project backup/restore remain planned.
 
 ## Privacy First
 

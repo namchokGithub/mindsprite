@@ -30,9 +30,10 @@ it('preserves projects, immutable source blobs, and accounting across database r
     height: 1,
   });
   const usage = await repo.getUsage();
+  const savedProject = await repo.getProject(project.id);
   db.close();
   await db.open();
-  expect(await repo.getProject(project.id)).toEqual(project);
+  expect(await repo.getProject(project.id)).toEqual(savedProject);
   expect(await (await repo.getSourceAsset('source'))?.blob.text()).toBe(
     'original',
   );
@@ -273,6 +274,7 @@ it('duplicates committed source assets with new identities and leaves the origin
     name: 'Unsaved name',
     updatedAt: Date.now(),
   });
+  const savedOriginal = await repo.getProject(original.id);
   const copy = await repo.duplicateProject(original.id, 'Copy');
   expect(copy.id).not.toBe(original.id);
   expect(copy).toMatchObject({ name: 'Copy', revision: 0 });
@@ -282,7 +284,7 @@ it('duplicates committed source assets with new identities and leaves the origin
   expect(assets[0]?.id).not.toBe('original-source');
   expect(await assets[0]?.blob.text()).toBe('pixels');
   await repo.clearProjectData(copy.id, copy.revision);
-  expect(await repo.getProject(original.id)).toEqual(original);
+  expect(await repo.getProject(original.id)).toEqual(savedOriginal);
   expect(
     await (await repo.getSourceAsset('original-source'))?.blob.text(),
   ).toBe('pixels');
@@ -321,4 +323,69 @@ it('rolls back the entire duplicate when the storage budget cannot fit its asset
   expect((await repo.listProjects()).map((item) => item.id)).toEqual([
     project.id,
   ]);
+});
+
+it('renames, copies, and deletes assets without changing source pixels or other projects', async () => {
+  const project = await repo.createProject('Assets');
+  const other = await repo.createProject('Other');
+  await repo.addSourceAsset({
+    id: 'asset',
+    projectId: project.id,
+    name: 'original.png',
+    blob: new Blob(['unchanged'], { type: 'image/png' }),
+    width: 2,
+    height: 1,
+  });
+  await repo.renameSourceAsset(project.id, 'asset', 'Renamed', 'original.png');
+  const copy = await repo.duplicateSourceAsset(project.id, 'asset', 'Copy');
+  expect(copy.id).not.toBe('asset');
+  expect(await copy.blob.text()).toBe('unchanged');
+  await repo.deleteSourceAsset(project.id, copy.id, 'Copy');
+  expect(await (await repo.getSourceAsset('asset'))?.blob.text()).toBe(
+    'unchanged',
+  );
+  expect(
+    (await repo.listSourceAssets(project.id)).map((asset) => asset.name),
+  ).toEqual(['Renamed']);
+  expect(await repo.listSourceAssets(other.id)).toEqual([]);
+  const rows = [
+    ...(await db.projects.toArray()),
+    ...(await db.assets.toArray()),
+  ];
+  expect((await repo.getUsage()).bytes).toBe(
+    rows.reduce((sum, row) => sum + row.bytes, 0),
+  );
+});
+
+it('rolls back asset copies/renames at quota and rejects stale or cross-project deletions', async () => {
+  const project = await repo.createProject('Assets');
+  const other = await repo.createProject('Other');
+  await repo.addSourceAsset({
+    id: 'asset',
+    projectId: project.id,
+    name: 'a.png',
+    blob: new Blob(['pixels']),
+    width: 1,
+    height: 1,
+  });
+  const before = await repo.getUsage();
+  repo = new ProjectRepository(db, {
+    estimate: async () => null,
+    limitBytes: before.bytes,
+  });
+  await expect(
+    repo.duplicateSourceAsset(project.id, 'asset', 'Copy'),
+  ).rejects.toThrow(/limit/i);
+  await expect(
+    repo.renameSourceAsset(project.id, 'asset', 'x'.repeat(200), 'a.png'),
+  ).rejects.toThrow(/limit/i);
+  await expect(
+    repo.deleteSourceAsset(other.id, 'asset', 'a.png'),
+  ).rejects.toThrow();
+  await expect(
+    repo.deleteSourceAsset(project.id, 'asset', 'Stale name'),
+  ).rejects.toThrow(/changed/i);
+  expect(await db.assets.count()).toBe(1);
+  expect((await repo.getSourceAsset('asset'))?.name).toBe('a.png');
+  expect((await repo.getUsage()).bytes).toBe(before.bytes);
 });

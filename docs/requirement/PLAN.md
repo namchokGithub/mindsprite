@@ -94,7 +94,7 @@ Storage verification:
 - 8 targeted data-integrity tests cover reopen/Blob preservation, concurrent storage limits, browser quota rejection, transactional rollback, cascading clear, revision/session conflicts, recovery after failed save, and debounced autosave.
 - An isolated Chromium context verified real IndexedDB persistence and recovery, source Blob preservation, clear-data cancellation/confirmation, reactive usage display, and mobile layout.
 - 888 MB means 888,000,000 bytes of project/draft metadata and source Blob payloads; browser database overhead is additional and browser quota remains authoritative.
-- Only the initial schema is defined; no fabricated legacy migration or editor behavior is claimed. Project Management is covered below; Asset Management and Workspace remain later work.
+- Only the initial schema is defined; no fabricated legacy migration or editor behavior is claimed. Project Management is covered below; Asset Management is covered below; Workspace remains later work.
 
 #### Project Management
 
@@ -110,24 +110,34 @@ Storage verification:
 Project Management verification:
 
 - Dashboard supports create, rename, duplicate, confirmed delete, name search, and sorting by modification time, creation time, or name. Recent shows up to six matching projects ordered by last modification.
-- Project cards use the existing Mindsprite default thumbnail. `/projects/:projectId` shows saved project metadata and source image count; image import, frame counts, and the editing workspace remain later work.
+- Project cards use the existing Mindsprite default thumbnail. `/projects/:projectId` shows saved project metadata and source image count; image import is implemented below; frame counts and the editing workspace remain later work.
 - Three additional repository tests cover stale/draft-protected rename/delete, independent source asset duplication, and quota-failure rollback. All 11 storage/repository tests pass.
 - Isolated Chromium verification covered public CRUD flows, persistence after refresh, search/sorting/recent views, dialog focus and cancellation, missing-project handling, and desktop/mobile layouts under a repository subpath.
 - No dependencies or schema changes were required. Duplicate copies saved data and source assets, leaving recovery drafts with the original. Projects with recovery drafts cannot be renamed until the future editor recovery flow resolves them.
 
 #### Asset Management
 
-- [ ] Import PNG, JPEG and WebP
-- [ ] Drag and Drop Import
-- [ ] Multiple File Import
-- [ ] File Validation (Type and Size)
-- [ ] Image File Signature Validation
-- [ ] Image Dimension and Pixel Limit Validation
-- [ ] Asset Library
-- [ ] Thumbnail Generation
-- [ ] Asset Metadata
-- [ ] Rename, Duplicate and Delete Assets
-- [ ] Preserve Original Assets
+- [X] Import PNG, JPEG and WebP
+- [X] Drag and Drop Import
+- [X] Multiple File Import
+- [X] File Validation (Type and Size)
+- [X] Image File Signature Validation
+- [X] Image Dimension and Pixel Limit Validation
+- [X] Asset Library
+- [X] Thumbnail Generation
+- [X] Asset Metadata
+- [X] Rename, Duplicate and Delete Assets
+- [X] Preserve Original Assets
+
+Asset Management verification:
+
+- Static PNG/JPEG/WebP import supports file selection, multiple files, and drag/drop. Each file is validated and saved independently; failures are listed while valid files remain imported. Stop import or navigation stops subsequent files; an already-started database transaction may finish.
+- Validation checks non-empty files up to 50,000,000 bytes, MIME/signature consistency, header dimensions up to 8192 per side / 67,108,864 pixels, and successful browser decode before persistence. APNG and animated WebP are explicitly rejected; GIF is unsupported.
+- Asset Library provides on-demand PNG thumbnails, original preview, dimensions/type/size/import-date metadata, rename, duplicate, and confirmed delete. Display-name changes do not re-encode original pixels; each copy has its own ID and logical storage charge.
+- Thumbnails are temporary, generated near the viewport, and released offscreen. Image work is serialized, ImageBitmaps are closed, object URLs revoked, and temporary canvases cleared. Persistent thumbnail caching is not implemented.
+- Four new focused tests bring the targeted image-validation/repository total to 15 passing cases. Chromium verified all three formats, mixed-success batches, drag/drop, preview, original-byte preservation, source/project-copy isolation, URL cleanup, and the HTMLImageElement fallback.
+- Not implemented in this step: clipboard paste, GIF/APNG/animated WebP import, duplicate-image detection, asset folders/tags, bulk selection/actions, editor/workspace tools, or Web Worker processing. Real-browser maximum-size benchmarks and Firefox/Safari verification remain pending.
+- Existing schema v1 and dependencies are unchanged. Asset mutations update project recency without changing the independent name-draft revision. M02 remains incomplete until Workspace is implemented.
 
 #### Workspace
 
