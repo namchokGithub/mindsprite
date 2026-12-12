@@ -104,7 +104,7 @@ it('upgrades a v2 database to v3 without changing saved records or accounting', 
   legacy.close();
 
   await db.open();
-  expect(db.verno).toBe(3);
+  expect(db.verno).toBe(4);
   expect(await db.projects.get('legacy')).toEqual(project);
   expect(await db.workspaces.get('legacy')).toEqual(workspace);
   expect(await (await db.assets.get('legacy-image'))?.blob.text()).toBe('old');

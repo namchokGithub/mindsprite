@@ -424,7 +424,7 @@ it('upgrades a v1 database without changing saved data and accounts for copied/d
   await legacy.table('usage').put({ id: 'total', bytes: 178 });
   legacy.close();
   await db.open();
-  expect(db.verno).toBe(3);
+  expect(db.verno).toBe(4);
   expect(await repo.getProject('legacy')).toEqual(original);
   expect(await (await repo.getSourceAsset('legacy-image'))?.blob.text()).toBe(
     'old',

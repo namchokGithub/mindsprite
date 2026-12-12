@@ -25,6 +25,9 @@ import {
 import { AssetThumbnail } from '@/features/assets/asset-image';
 import { CanvasViewport } from '@/features/workspace/canvas-viewport';
 import { getEditorMode } from '@/features/workspace/editor-modes';
+import { AnimationProvider } from '@/features/animation/animation-provider';
+import { AnimationPreview } from '@/features/animation/animation-preview';
+import { AnimationTimeline } from '@/features/animation/animation-timeline';
 import { FrameStrip } from '@/features/workspace/frame-strip';
 import { HistoryControls } from '@/features/workspace/history-controls';
 import { ModeSwitcher } from '@/features/workspace/mode-switcher';
@@ -97,7 +100,9 @@ function WorkspaceRoute({ projectId }: { projectId: string }) {
     );
   return (
     <WorkspaceProvider project={state.data.project} assets={state.data.assets}>
-      <Workspace data={state.data} />
+      <AnimationProvider>
+        <Workspace data={state.data} />
+      </AnimationProvider>
     </WorkspaceProvider>
   );
 }
@@ -399,23 +404,27 @@ function Workspace({ data }: { data: WorkspaceData }) {
             onResize={(explorerWidth) => update({ explorerWidth })}
           />
         )}
-        <CanvasViewport
-          selectedId={selected?.id ?? null}
-          viewport={session.viewport}
-          tool={session.tool}
-          checkerboard={session.checkerboard}
-          onViewport={session.setViewport}
-          onSize={onSize}
-          onFit={fit}
-          onTool={session.setTool}
-          onInspect={() => update({ inspectorCollapsed: false })}
-          emptyAction={manage}
-          overlay={
-            <Suspense fallback={null}>
-              <mode.CanvasOverlay />
-            </Suspense>
-          }
-        />
+        {session.mode === 'animation' ? (
+          <AnimationPreview onSize={onSize} />
+        ) : (
+          <CanvasViewport
+            selectedId={selected?.id ?? null}
+            viewport={session.viewport}
+            tool={session.tool}
+            checkerboard={session.checkerboard}
+            onViewport={session.setViewport}
+            onSize={onSize}
+            onFit={fit}
+            onTool={session.setTool}
+            onInspect={() => update({ inspectorCollapsed: false })}
+            emptyAction={manage}
+            overlay={
+              <Suspense fallback={null}>
+                <mode.CanvasOverlay />
+              </Suspense>
+            }
+          />
+        )}
         {!layout.inspectorCollapsed && (
           <ResizeHandle
             name="Inspector"
@@ -442,7 +451,7 @@ function Workspace({ data }: { data: WorkspaceData }) {
           </aside>
         )}
       </div>
-      <FrameStrip />
+      {session.mode === 'animation' ? <AnimationTimeline /> : <FrameStrip />}
       <footer className="workspace-status">
         <span className="flex min-w-0 flex-wrap items-center gap-3">
           <span>

@@ -74,6 +74,13 @@ Maximum-size performance, true disk exhaustion, Firefox/Safari behavior, animate
 
 Konva and react-konva are the only dependencies added for Workspace. Schema v2 only introduces `workspaces`; do not drop or rewrite existing user records when changing schema. Width/collapse changes save after a short debounce; asynchronous unload flushing is best effort.
 
+## Animation verification (M04)
+
+- Run targeted logic and storage checks: `pnpm test src/core/animation/playback.test.ts src/infrastructure/repositories/animation-repository.test.ts src/infrastructure/repositories/frame-repository.test.ts src/infrastructure/repositories/project-repository.test.ts src/features/workspace/workspace-pixels.test.ts src/infrastructure/workers/pixel-jobs.test.ts`.
+- Build before `pnpm test:e2e tests/e2e/animation.spec.ts`. The regression uses the public import/slicing flow, creates an animation, repeats and keyboard-reorders frame references, checks rendered frame colors, Once playback, pause and navigation, changes direction assignments, verifies settings/sequence persistence across reload, and deletes animations/collections while retaining source frames.
+- Schema v4 appends collections/animations; migration tests preserve seeded v3 records and usage. Do not edit historical schema declarations. Test fixture data is local to isolated databases/browser contexts.
+- Maximum-size animation performance and Firefox/Safari behavior remain unverified. Preview rendering uses the shared bounded worker cache; frame timing is deterministic, but decoding/rendering may drop visual frames on slower devices.
+
 ## CI and GitHub Pages handoff
 
 `.github/workflows/ci.yml` runs formatting, lint, type checks, unit tests, a production build, and Chromium behavior tests on pushes and pull requests. It can also be run manually or reused by the deploy workflow.

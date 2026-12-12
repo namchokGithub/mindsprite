@@ -39,6 +39,7 @@ export function createPixelJobs({
     sizeOf: (bitmap) => bitmap.width * bitmap.height * 4,
     dispose: (bitmap) => bitmap.close(),
   });
+  let generation = 0;
 
   /**
    * Renders a frame from its source Blob. The bitmap is borrowed from the
@@ -49,6 +50,9 @@ export function createPixelJobs({
     source: Blob,
     options?: RunOptions,
   ): Promise<Result<ImageBitmap>> {
+    if (options?.signal?.aborted) return { status: 'cancelled' };
+    const started = generation;
+    const cancelled = () => started !== generation || options?.signal?.aborted;
     const { sourceRect, edits, placement } = frame;
     const key = frameKey(frame);
     const cached = frames.get(key);
@@ -61,6 +65,7 @@ export function createPixelJobs({
       },
       options,
     ).result;
+    if (cancelled()) return { status: 'cancelled' };
     if (result.status !== 'done') return result;
     const { width, height, data } = result.output;
     if (width === 0 || height === 0) {
@@ -70,6 +75,10 @@ export function createPixelJobs({
     const bitmap = await createImageBitmap(
       new ImageData(data as Uint8ClampedArray<ArrayBuffer>, width, height),
     );
+    if (cancelled()) {
+      bitmap.close();
+      return { status: 'cancelled' };
+    }
     frames.set(key, bitmap);
     return { status: 'done', output: bitmap };
   }
@@ -81,6 +90,7 @@ export function createPixelJobs({
     peekFrame: (frame: Frame): ImageBitmap | undefined =>
       frames.get(frameKey(frame)),
     dispose() {
+      generation++;
       manager.dispose();
       frames.clear();
     },

@@ -8,9 +8,9 @@ The planned workflow is to import sprite sheets, slice individual frames, refine
 
 ## Project Status
 
-The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project Management now supports project creation, renaming, duplication, confirmed deletion, search, sorting, recent projects, and default thumbnails. Projects now open in the shared Workspace at `#/projects/:projectId`, with asset management at `#/projects/:projectId/assets`; the Asset Library supports static PNG/JPEG/WebP import, drag/drop, thumbnails, original previews, metadata, rename, duplicate, and confirmed deletion. Workspace provides a Konva preview canvas, zoom/pan, Explorer/Inspector panels, persisted panel layout, and source-size PNG export. Sprite editing is not available yet. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
+The M01 application foundation (v0.0.1) is implemented locally: navigation, the shared layout, Monochrome Lime tokens, Dark/Light/System preferences, and development tooling. The M02 storage foundation now adds IndexedDB/Dexie repositories, storage accounting and quota checks, a Storage settings page, and metadata autosave/recovery services. Project Management now supports project creation, renaming, duplication, confirmed deletion, search, sorting, recent projects, and default thumbnails. Projects now open in the shared Workspace at `#/projects/:projectId`, with asset management at `#/projects/:projectId/assets`; the Asset Library supports static PNG/JPEG/WebP import, drag/drop, thumbnails, original previews, metadata, rename, duplicate, and confirmed deletion. Workspace provides a Konva preview canvas, zoom/pan, Explorer/Inspector panels, persisted panel layout, and source-size PNG export. M03 adds slicing, image editing, frame alignment and session undo/redo. M04 adds sprite collections, animation timelines, playback and direction management. CI and manual GitHub Pages deployment workflows are prepared; remote execution and repository Pages settings remain to be verified.
 
-The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine → Organize → Animate → Export workflow. The list below describes the complete MVP scope; project/asset management, storage, Workspace preview, and basic PNG export are implemented, while advanced editing and export workflows remain planned.
+The MVP target is **v0.4.0**, covering the complete Import → Slice → Refine → Organize → Animate → Export workflow. The list below describes the complete MVP scope; project/asset management, storage, Workspace preview, and basic PNG export are implemented, while sprite sheet generation, advanced export and project backup remain planned.
 
 ## Planned MVP Features
 
@@ -31,7 +31,7 @@ Offline support and advanced editing tools are planned for public beta after the
 
 Open a project, choose **Manage assets**, then use **Choose images** or drop files into its Asset Library. Multiple files are checked and saved individually; a failed image does not roll back successful imports. Import accepts static PNG/JPEG/WebP up to 50 MB per file and 8192 × 8192 pixels. Original bytes are preserved; thumbnails are temporary previews.
 
-Clipboard paste, animated formats, duplicate-image detection, asset folders/tags, and bulk selection/actions are not implemented. Slicing, image editing, animation, advanced export, and project backup/restore remain planned.
+Clipboard paste, animated formats, duplicate-image detection, asset folders/tags, and bulk selection/actions are not implemented. Advanced export and project backup/restore remain planned.
 
 ## Workspace
 
@@ -40,6 +40,14 @@ Select a source image in the Project Explorer to preview it. Use Fit, 100%, the 
 Explorer and Inspector can be collapsed; their desktop width handles support pointer dragging and Left/Right/Home/End keys. Panel widths and collapse state are saved per project in IndexedDB. Small screens stack the panels and canvas vertically. Viewport, tool, and selected-image state belong to the current session.
 
 **Export PNG** downloads the selected source at original dimensions, preserving alpha independently of the current zoom, pan, checkerboard, or display DPI. The source asset stays unchanged.
+
+## Animation Editor
+
+After creating frames, choose **Animation** (shortcut **5**). Create a collection from selected frames, or all project frames when none are selected, then create an animation. Use the Inspector to name animations, assign actions/directions, configure 1–60 FPS and Loop/Once/Ping-pong, and save settings. Collections support single, four, eight, or custom directions.
+
+The timeline reuses frame references: append any collection frame repeatedly, remove entries, or reorder using drag handles (Space, arrow keys, Space with a keyboard). Play/Pause/Stop and Previous/Next control the preview; the shared zoom, pan and background tools affect only the view. Playback pauses when leaving Animation mode or hiding the tab. Animation settings and sequences persist locally; playhead and viewport are session state.
+
+Deleting a collection deletes its animations but keeps source frames. Deleting source frames or removing collection membership removes their sequence entries; frame undo does not restore those entries. Changing the direction set assigns unavailable directions to the first remaining direction. Empty sequences are saved as editable drafts. Individual frame durations and animation export remain planned for later milestones.
 
 ## Privacy First
 

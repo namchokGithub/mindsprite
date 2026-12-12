@@ -12,6 +12,10 @@ import type {
 } from '../../core/models/project';
 import { StorageDatabase } from '../database/storage-database';
 import {
+  copyProjectAnimations,
+  deleteProjectAnimations,
+} from './animation-repository';
+import {
   copyProjectFrames,
   deleteAssetFrames,
   deleteProjectFrames,
@@ -196,7 +200,20 @@ export class ProjectRepository {
         assetIds.set(source.id, asset.id);
         delta += asset.bytes;
       }
-      delta += await copyProjectFrames(this.db, sourceId, copy.id, assetIds);
+      const frameIds = new Map<string, string>();
+      delta += await copyProjectFrames(
+        this.db,
+        sourceId,
+        copy.id,
+        assetIds,
+        frameIds,
+      );
+      delta += await copyProjectAnimations(
+        this.db,
+        sourceId,
+        copy.id,
+        frameIds,
+      );
       const workspace = await this.db.workspaces.get(sourceId);
       if (workspace) {
         const data: WorkspaceRecord = {
@@ -496,7 +513,8 @@ export class ProjectRepository {
       return {
         result: undefined,
         delta:
-          (await deleteProjectFrames(this.db, projectId)) -
+          (await deleteProjectFrames(this.db, projectId)) +
+          (await deleteProjectAnimations(this.db, projectId)) -
           ((project?.bytes ?? 0) +
             (draft?.bytes ?? 0) +
             (workspace?.bytes ?? 0) +
@@ -513,6 +531,8 @@ export class ProjectRepository {
       await this.db.drafts.clear();
       await this.db.workspaces.clear();
       await this.db.frames.clear();
+      await this.db.collections.clear();
+      await this.db.animations.clear();
       return { result: undefined, delta: -bytes };
     });
   }

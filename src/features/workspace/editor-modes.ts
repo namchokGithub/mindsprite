@@ -1,6 +1,7 @@
 import { lazy, type ComponentType } from 'react';
 import {
   Film,
+  Clapperboard,
   ImageIcon,
   Scissors,
   WandSparkles,
@@ -8,7 +9,7 @@ import {
 } from 'lucide-react';
 
 export type EditorModeId =
-  'source' | 'slicer' | 'image-editor' | 'frame-editor';
+  'source' | 'slicer' | 'image-editor' | 'frame-editor' | 'animation';
 
 /**
  * What a mode module exports. Slots take no props and read workspace state
@@ -63,6 +64,12 @@ const MODES: Record<EditorModeId, Omit<EditorMode, 'id'>> = {
     icon: Film,
     shortcut: '4',
     ...lazySlots(() => import('../frame-editor/frame-editor-mode')),
+  },
+  animation: {
+    label: 'Animation',
+    icon: Clapperboard,
+    shortcut: '5',
+    ...lazySlots(() => import('../animation/animation-mode')),
   },
 };
 

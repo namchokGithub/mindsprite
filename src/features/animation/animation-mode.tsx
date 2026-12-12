@@ -1,0 +1,454 @@
+import { useState, type FormEvent } from 'react';
+import { Pause, Play, SkipBack, SkipForward, Square } from 'lucide-react';
+import type {
+  SpriteAnimation,
+  SpriteCollection,
+} from '@/core/models/animation';
+import { animationRepository } from '@/features/storage/storage';
+import { Button } from '@/shared/components/ui/button';
+import { Input } from '@/shared/components/ui/input';
+import { useAnimation } from './animation-context';
+
+export function Toolbar() {
+  const a = useAnimation();
+  const count = a.animation?.frameIds.length ?? 0;
+  return (
+    <div
+      className="flex flex-wrap items-center gap-1"
+      role="group"
+      aria-label="Animation playback"
+    >
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={!count}
+        aria-label="Previous frame"
+        onClick={() => a.seek((a.index - 1 + count) % count)}
+      >
+        <SkipBack />
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={!count}
+        onClick={a.playing ? a.pause : a.play}
+      >
+        {a.playing ? <Pause /> : <Play />}
+        {a.playing ? 'Pause' : 'Play'}
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={!count}
+        aria-label="Stop"
+        onClick={a.stop}
+      >
+        <Square />
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={!count}
+        aria-label="Next frame"
+        onClick={() => a.seek((a.index + 1) % count)}
+      >
+        <SkipForward />
+      </Button>
+      <span
+        className="px-2 font-mono text-xs"
+        role="status"
+        aria-label="Animation frame counter"
+      >
+        {count ? a.index + 1 : 0} / {count} · {(a.duration / 1000).toFixed(2)} s
+      </span>
+    </div>
+  );
+}
+
+const selectClass = 'h-8 w-full rounded-md border bg-background px-2 text-sm';
+const presets: Record<string, string[]> = {
+  single: ['single'],
+  four: ['north', 'east', 'south', 'west'],
+  eight: [
+    'north',
+    'north-east',
+    'east',
+    'south-east',
+    'south',
+    'south-west',
+    'west',
+    'north-west',
+  ],
+};
+
+function AnimationSettings({ animation }: { animation: SpriteAnimation }) {
+  const a = useAnimation();
+  const [draft, setDraft] = useState(animation);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void a.saveAnimation(draft);
+  };
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <label className="block space-y-1 text-xs">
+        Animation name
+        <Input
+          required
+          maxLength={120}
+          value={draft.name}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+        />
+      </label>
+      <label className="block space-y-1 text-xs">
+        Action
+        <Input
+          required
+          maxLength={120}
+          value={draft.action}
+          onChange={(e) => setDraft({ ...draft, action: e.target.value })}
+        />
+      </label>
+      <label className="block space-y-1 text-xs">
+        Direction
+        <select
+          aria-label="Direction"
+          className={selectClass}
+          value={draft.direction}
+          onChange={(e) => setDraft({ ...draft, direction: e.target.value })}
+        >
+          {a.collection?.directions.map((d) => (
+            <option key={d}>{d}</option>
+          ))}
+        </select>
+      </label>
+      <label className="block space-y-1 text-xs">
+        FPS
+        <Input
+          type="number"
+          min={1}
+          max={60}
+          step={1}
+          required
+          value={draft.fps}
+          onChange={(e) => setDraft({ ...draft, fps: Number(e.target.value) })}
+        />
+      </label>
+      <label className="block space-y-1 text-xs">
+        Playback mode
+        <select
+          aria-label="Playback mode"
+          className={selectClass}
+          value={draft.loopMode}
+          onChange={(e) => {
+            const mode = e.target.value;
+            if (mode === 'loop' || mode === 'once' || mode === 'ping-pong')
+              setDraft({ ...draft, loopMode: mode });
+          }}
+        >
+          <option value="loop">Loop</option>
+          <option value="once">Once</option>
+          <option value="ping-pong">Ping-pong</option>
+        </select>
+      </label>
+      <Button type="submit" size="sm" disabled={a.busy}>
+        Save animation
+      </Button>
+    </form>
+  );
+}
+
+function CollectionSettings({ collection }: { collection: SpriteCollection }) {
+  const a = useAnimation();
+  const [draft, setDraft] = useState(collection);
+  const [custom, setCustom] = useState(collection.directions.join(', '));
+  const [preset, setPreset] = useState('custom');
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <details className="border-t pt-3">
+      <summary className="cursor-pointer text-sm">Collection settings</summary>
+      <form
+        className="mt-3 space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const directions =
+            preset === 'custom'
+              ? custom
+                  .split(',')
+                  .map((d) => d.trim())
+                  .filter(Boolean)
+              : presets[preset]!;
+          void a.saveCollection({ ...draft, directions });
+        }}
+      >
+        <label className="block space-y-1 text-xs">
+          Collection name
+          <Input
+            required
+            maxLength={120}
+            value={draft.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+        </label>
+        <label className="block space-y-1 text-xs">
+          Directions
+          <select
+            aria-label="Directions"
+            className={selectClass}
+            value={preset}
+            onChange={(e) => setPreset(e.target.value)}
+          >
+            <option value="single">Single</option>
+            <option value="four">Four directions</option>
+            <option value="eight">Eight directions</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        {preset === 'custom' && (
+          <label className="block space-y-1 text-xs">
+            Custom directions (comma separated)
+            <Input
+              required
+              value={custom}
+              onChange={(e) => setCustom(e.target.value)}
+            />
+          </label>
+        )}
+        <fieldset className="max-h-44 space-y-1 overflow-auto">
+          <legend className="mb-2 text-xs">Collection frames</legend>
+          {a.frames.map((f, i) => (
+            <label key={f.id} className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={draft.frameIds.includes(f.id)}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    frameIds: e.target.checked
+                      ? [...draft.frameIds, f.id]
+                      : draft.frameIds.filter((id) => id !== f.id),
+                  })
+                }
+              />
+              Frame {i + 1}
+            </label>
+          ))}
+        </fieldset>
+        <p className="text-xs text-muted-foreground">
+          Removing frames also removes their timeline entries. Removed
+          directions use the first remaining direction.
+        </p>
+        <Button size="sm" type="submit" disabled={a.busy}>
+          Save collection
+        </Button>
+      </form>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="mt-2"
+        disabled={a.busy}
+        onClick={() => setConfirm(true)}
+      >
+        Delete collection
+      </Button>
+      {confirm && (
+        <div role="alert" className="space-y-2 text-xs">
+          <p>
+            Delete this collection and its animations? Source frames are kept.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={a.busy}
+            onClick={() =>
+              void a.run(() =>
+                animationRepository.deleteCollection(
+                  a.project.id,
+                  collection.id,
+                  collection.revision,
+                ),
+              )
+            }
+          >
+            Confirm delete collection
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
+            Cancel
+          </Button>
+        </div>
+      )}
+    </details>
+  );
+}
+
+export function Inspector() {
+  const a = useAnimation();
+  const [confirmation, setConfirmation] = useState<{
+    id: string;
+    revision: number;
+  } | null>(null);
+  if (a.status === 'loading')
+    return <p className="p-4 text-sm">Loading animations…</p>;
+  if (a.status === 'error')
+    return (
+      <div className="p-4" role="alert">
+        Animations could not be loaded.
+        <Button onClick={a.retry}>Retry animations</Button>
+      </div>
+    );
+  return (
+    <div className="space-y-4 p-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium">Collections</h3>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={a.busy || !a.frames.length}
+          onClick={() => void a.createCollection()}
+        >
+          New collection
+        </Button>
+      </div>
+      {!a.collection ? (
+        <p className="text-xs text-muted-foreground">
+          Create frames in the Slicer, then create a collection from selected
+          frames or all project frames.
+        </p>
+      ) : (
+        <>
+          <label className="block space-y-1 text-xs">
+            Collection
+            <select
+              aria-label="Collection"
+              className={selectClass}
+              value={a.collection.id}
+              onChange={(e) => a.chooseCollection(e.target.value)}
+            >
+              {a.collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium">Animations</h3>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={a.busy}
+              onClick={() => void a.createAnimation()}
+            >
+              New animation
+            </Button>
+          </div>
+          {a.animation ? (
+            <>
+              <label className="block space-y-1 text-xs">
+                Animation
+                <select
+                  aria-label="Animation"
+                  className={selectClass}
+                  value={a.animation.id}
+                  onChange={(e) => a.chooseAnimation(e.target.value)}
+                >
+                  {a.animations
+                    .filter((row) => row.collectionId === a.collection?.id)
+                    .map((row) => (
+                      <option key={row.id} value={row.id}>
+                        {row.name} · {row.action} / {row.direction}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <AnimationSettings
+                key={`${a.animation.id}:${a.animation.revision}`}
+                animation={a.animation}
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={a.busy}
+                onClick={() =>
+                  setConfirmation({
+                    id: a.animation!.id,
+                    revision: a.animation!.revision,
+                  })
+                }
+              >
+                Delete animation
+              </Button>
+              {confirmation?.id === a.animation.id && (
+                <div role="alert" className="space-y-2 text-xs">
+                  <p>Delete this animation? Collection frames are kept.</p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={a.busy}
+                    onClick={() =>
+                      void a.run(() =>
+                        animationRepository.deleteAnimation(
+                          a.project.id,
+                          confirmation.id,
+                          confirmation.revision,
+                        ),
+                      )
+                    }
+                  >
+                    Confirm delete animation
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setConfirmation(null)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+              <details open>
+                <summary className="cursor-pointer text-sm">
+                  Add frames to sequence
+                </summary>
+                <p className="my-2 text-xs text-muted-foreground">
+                  Click to append. Each frame can appear more than once.
+                </p>
+                <div className="grid grid-cols-3 gap-1">
+                  {a.collection.frameIds.map((id) => (
+                    <Button
+                      key={id}
+                      size="sm"
+                      variant="outline"
+                      disabled={a.busy}
+                      onClick={() =>
+                        void a.saveAnimation({
+                          ...a.animation!,
+                          frameIds: [...a.animation!.frameIds, id],
+                        })
+                      }
+                    >
+                      Frame {a.frames.findIndex((f) => f.id === id) + 1}
+                    </Button>
+                  ))}
+                </div>
+              </details>
+            </>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Create an animation to arrange and preview these frames.
+            </p>
+          )}
+          <CollectionSettings
+            key={`${a.collection.id}:${a.collection.revision}`}
+            collection={a.collection}
+          />
+        </>
+      )}
+      <p role="status" className="text-xs text-muted-foreground">
+        {a.notice}
+      </p>
+    </div>
+  );
+}
+export function CanvasOverlay() {
+  return null;
+}

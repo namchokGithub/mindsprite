@@ -1,4 +1,5 @@
 import Dexie from 'dexie';
+import { pruneAnimationFrames } from './animation-repository';
 import type { FrameChange } from '../../core/history/frame-history';
 import type { Frame, FramePlacement, Rect } from '../../core/models/frame';
 import type { Stored } from '../../core/models/project';
@@ -159,7 +160,11 @@ export async function deleteAssetFrames(
   sourceAssetId: string,
 ): Promise<number> {
   const removed = await deleteWhere(db, 'sourceAssetId', sourceAssetId);
-  return removed + (await writeOrder(db, await orderedFrames(db, projectId)));
+  return (
+    removed +
+    (await writeOrder(db, await orderedFrames(db, projectId))) +
+    (await pruneAnimationFrames(db, projectId))
+  );
 }
 
 export function deleteProjectFrames(
@@ -175,15 +180,18 @@ export async function copyProjectFrames(
   fromProjectId: string,
   toProjectId: string,
   assetIds: ReadonlyMap<string, string>,
+  frameIds = new Map<string, string>(),
 ): Promise<number> {
   const createdAt = Date.now();
   const rows = (await orderedFrames(db, fromProjectId)).map((frame) => {
     const sourceAssetId = assetIds.get(frame.sourceAssetId);
     if (!sourceAssetId)
       throw new Error('A frame references a missing source asset.');
+    const id = crypto.randomUUID();
+    frameIds.set(frame.id, id);
     return storeFrame({
       ...frame,
-      id: crypto.randomUUID(),
+      id,
       projectId: toProjectId,
       sourceAssetId,
       createdAt,
@@ -306,6 +314,7 @@ export class FrameRepository {
         this.db,
         await orderedFrames(this.db, projectId),
       );
+      delta += await pruneAnimationFrames(this.db, projectId);
       return { result: undefined, delta };
     });
   }
@@ -355,6 +364,7 @@ export class FrameRepository {
       const frames = await orderedFrames(this.db, projectId);
       if (frames.some((frame, order) => frame.order !== order))
         throw new Error('Frame changes must keep order dense.');
+      delta += await pruneAnimationFrames(this.db, projectId);
       return { result: undefined, delta };
     });
   }

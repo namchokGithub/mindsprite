@@ -250,43 +250,43 @@ Exit Criteria:
 
 #### Animation Engine
 
-- [ ] Implement Sprite Collections
-- [ ] Implement Animation Data Model
-- [ ] Implement Frame References
-- [ ] Implement Animation Playback Engine
-- [ ] Implement requestAnimationFrame Playback
-- [ ] Implement Animation Sequence Validation
+- [x] Implement Sprite Collections
+- [x] Implement Animation Data Model
+- [x] Implement Frame References
+- [x] Implement Animation Playback Engine
+- [x] Implement requestAnimationFrame Playback
+- [x] Implement Animation Sequence Validation
 
 #### Animation Editor
 
-- [ ] Create Multiple Animations
-- [ ] Rename and Delete Animations
-- [ ] Animation Timeline
-- [ ] Drag and Drop Frame Reordering
-- [ ] Custom Frame Sequence
-- [ ] Play / Pause / Stop
-- [ ] Previous / Next Frame
-- [ ] FPS Configuration (1–60 FPS)
-- [ ] Loop Playback
-- [ ] Once Playback
-- [ ] Ping-pong Playback
+- [x] Create Multiple Animations
+- [x] Rename and Delete Animations
+- [x] Animation Timeline
+- [x] Drag and Drop Frame Reordering
+- [x] Custom Frame Sequence
+- [x] Play / Pause / Stop
+- [x] Previous / Next Frame
+- [x] FPS Configuration (1–60 FPS)
+- [x] Loop Playback
+- [x] Once Playback
+- [x] Ping-pong Playback
 
 #### Direction Management
 
-- [ ] Single Direction
-- [ ] Four Directions
-- [ ] Eight Directions
-- [ ] Custom Directions
-- [ ] Action and Direction Assignment
+- [x] Single Direction
+- [x] Four Directions
+- [x] Eight Directions
+- [x] Custom Directions
+- [x] Action and Direction Assignment
 
 #### Animation Preview
 
-- [ ] Real-time Animation Preview
-- [ ] Preview Zoom
-- [ ] Preview Pan
-- [ ] Preview Background
-- [ ] Animation Duration Display
-- [ ] Frame Counter
+- [x] Real-time Animation Preview
+- [x] Preview Zoom
+- [x] Preview Pan
+- [x] Preview Background
+- [x] Animation Duration Display
+- [x] Frame Counter
 
 Exit Criteria:
 

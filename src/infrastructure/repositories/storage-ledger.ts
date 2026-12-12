@@ -44,7 +44,16 @@ export function budgetedWriter(
     try {
       return await db.transaction(
         'rw',
-        [db.projects, db.assets, db.drafts, db.usage, db.workspaces, db.frames],
+        [
+          db.projects,
+          db.assets,
+          db.drafts,
+          db.usage,
+          db.workspaces,
+          db.frames,
+          db.collections,
+          db.animations,
+        ],
         async () => {
           const current = (await db.usage.get('total'))?.bytes ?? 0;
           const { result, delta } = await operation();

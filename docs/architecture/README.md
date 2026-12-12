@@ -1,6 +1,6 @@
 # Mindsprite Architecture
 
-## Current implementation (M01 and M02 storage/projects/assets)
+## Current implementation (M01–M04)
 
 Mindsprite is a static React application built with Vite and TypeScript. It has no backend. The foundation provides an application shell, route navigation, shared UI primitives, design tokens, and theme preferences. The M02 storage foundation adds repositories, quotas, usage UI, and metadata autosave/recovery services. Project Management provides a dashboard and project detail routes. Asset Management adds validated static image import, thumbnail/preview UI, and source asset operations. The M02 Workspace adds a Konva preview canvas, Explorer/Inspector panels, viewport controls, project-scoped panel layout persistence, and original-size PNG export.
 
@@ -57,18 +57,20 @@ IndexedDB is the source of truth for persisted project metadata, source assets, 
 
 ## Storage and persistence (M02)
 
-`StorageDatabase` registers schema v3 in the `mindsprite` database, retaining the original v1 and v2 declarations:
+`StorageDatabase` registers schema v4 in the `mindsprite` database, retaining the original v1 and v2 declarations:
 
-| Table        | Key / indexes                                           | Purpose                                               |
-| ------------ | ------------------------------------------------------- | ----------------------------------------------------- |
-| `projects`   | `id`, `updatedAt`                                       | Project name, timestamps, and revision                |
-| `assets`     | `id`, `projectId`                                       | Immutable source Blob and image metadata              |
-| `drafts`     | `projectId`                                             | One durable draft with revision and session ownership |
-| `workspaces` | `projectId`                                             | Per-project panel widths/collapse state               |
-| `frames`     | `id`, `projectId`, `sourceAssetId`, `[projectId+order]` | Frame references: source rect, edits, placement       |
-| `usage`      | `id`                                                    | Transactional total of accounted payload bytes        |
+| Table         | Key / indexes                                           | Purpose                                                          |
+| ------------- | ------------------------------------------------------- | ---------------------------------------------------------------- |
+| `projects`    | `id`, `updatedAt`                                       | Project name, timestamps, and revision                           |
+| `assets`      | `id`, `projectId`                                       | Immutable source Blob and image metadata                         |
+| `drafts`      | `projectId`                                             | One durable draft with revision and session ownership            |
+| `workspaces`  | `projectId`                                             | Per-project panel widths/collapse state                          |
+| `collections` | `id`, `projectId`                                       | Named frame membership and direction names                       |
+| `animations`  | `id`, `projectId`, `collectionId`                       | Ordered frame references, action, direction, FPS, mode, revision |
+| `frames`      | `id`, `projectId`, `sourceAssetId`, `[projectId+order]` | Frame references: source rect, edits, placement                  |
+| `usage`       | `id`                                                    | Transactional total of accounted payload bytes                   |
 
-v2 adds an initially empty `workspaces` store. Existing v1 projects, assets, drafts, and usage totals remain unchanged; no artificial data transformation is needed. v3 likewise adds an empty `frames` store. Future schema changes must append versions rather than editing earlier declarations in place. Regression tests open seeded v1 and v2 databases through v3 and check preserved records and accounting.
+v2 adds an initially empty `workspaces` store. Existing v1 projects, assets, drafts, and usage totals remain unchanged; no artificial data transformation is needed. v3 likewise adds an empty `frames` store. v4 adds empty `collections` and `animations` stores without transforming previous records or usage totals. Future schema changes must append versions rather than editing earlier declarations in place. Regression tests open seeded v1 and v2 databases through the current schema and check preserved records and accounting.
 
 ### Frames (M03)
 
@@ -102,7 +104,7 @@ The dashboard reads project metadata through a Dexie live query and does not loa
 
 Rename checks the expected saved revision and refuses to overwrite an unresolved recovery draft. Confirmed delete checks the expected revision and atomically removes the project's assets/draft with its usage accounting. Both operations reject a stale dialog rather than silently applying it to a changed project.
 
-Duplicate copies the latest committed metadata and original source Blobs under new project/asset IDs in one budgeted transaction. Blob handles are reused without decoding pixel buffers, but each logical copy is fully counted toward the application limit. No recovery draft is copied. Panel layout and frames are copied under the new project ID and included in accounting; frames are remapped to the copied assets. Quota or write failure rolls back the entire copy; deleting it does not affect the original. Future animation tables will need explicit reference remapping when introduced.
+Duplicate copies the latest committed metadata and original source Blobs under new project/asset IDs in one budgeted transaction. Blob handles are reused without decoding pixel buffers, but each logical copy is fully counted toward the application limit. No recovery draft is copied. Panel layout and frames are copied under the new project ID and included in accounting; frames are remapped to the copied assets. Quota or write failure rolls back the entire copy; deleting it does not affect the original. Collections and animations are copied with remapped collection/frame references, including repeated sequence entries.
 
 Forms and menus use existing Radix primitives, with labelled fields, trapped dialog focus, error feedback, cancel focus restoration, and initial focus on Cancel for destructive confirmation. No project schema or dependencies were added for this feature.
 
@@ -151,6 +153,16 @@ Mode features live in `features/slicer/`, `features/image-editor/` and `features
 - `createPixelJobs` creates the Vite module worker (`new URL('./pixel.worker.ts', import.meta.url)`), which resolves under the relative `./` base. `renderFrame` caches rendered `ImageBitmap`s in a 64 MiB LRU keyed by source asset, rect, edits, and placement. Evicted bitmaps are closed, so callers draw a returned bitmap immediately and request it again for the next draw. `dispose()` cancels jobs, terminates the worker, and closes cached bitmaps.
 
 Unit tests drive the manager through a fake worker (progress order, queued and running cancel, the terminate fallback, failures, crashes, main-thread decode transfer) and test LRU eviction and disposal. A scratch Chromium harness built with the same Vite settings measured auto-slice on 4096² sheets: no long tasks during worker jobs, and cancel stops progress.
+
+## Animation system (M04)
+
+`core/models/animation.ts` defines project-scoped sprite collections and animation sequences. Collections own unique frame references and an ordered direction set; animations contain an ordered sequence that can repeat references, a name, action, direction, FPS (1–60) and Loop/Once/Ping-pong mode. Empty sequences are valid editable drafts. No pixels are copied. `AnimationRepository` validates project ownership, collection membership, directions and playback settings, and rejects stale revisions. Writes share the transactional storage ledger, quota checks and project-recency update. Project duplication remaps all collection/frame IDs; collection/project/clear-all deletion cascades with exact accounting.
+
+Frame deletion (including source-asset deletion) and collection membership removal prune sequence entries atomically. Frame history undo restores the frame only, not removed animation entries. Changing a collection's directions remaps unavailable assignments to its first direction. These changes increment affected revisions so stale animation forms cannot overwrite them.
+
+`core/animation/playback.ts` samples elapsed milliseconds independently of React. Late callbacks skip missed positions, Once holds its final frame after its duration, and Ping-pong reverses without repeating endpoints. Duration means one cycle (or the full Once sequence). The Animation provider drives the sampler with requestAnimationFrame, preserves elapsed time through Pause, and resets on saved configuration changes. Leaving the mode or hiding the tab pauses playback. Only displayed-frame changes publish clock state; no image buffers live in Zustand.
+
+The Workspace Animation mode shares zoom/pan/background controls and replaces the frame strip with a sequence timeline. Separate drag handles support pointer and keyboard sorting even when the same frame occurs multiple times. The preview uses edited frame bitmaps from the existing worker/cache, holds the last drawing while uncached work finishes, limits its pending renders, and ignores stale draws. Shared in-flight renders deduplicate repeated references; cancellation is per subscriber. Disposed/aborted bitmap-creation results are closed before caching. All scene transforms remain separate from persisted animation data.
 
 ## Verification boundaries
 
