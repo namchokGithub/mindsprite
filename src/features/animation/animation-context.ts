@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { toast } from 'sonner';
 import type {
   SpriteAnimation,
   SpriteCollection,
@@ -102,7 +103,7 @@ export function useAnimationState() {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [notice, setNotice] = useState('');
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>, successMessage?: string) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -110,19 +111,30 @@ export function useAnimationState() {
     try {
       await action();
       setNotice('Saved locally.');
+      if (successMessage) toast.success(successMessage);
     } catch (error) {
-      setNotice(
-        error instanceof Error ? error.message : 'Could not save. Try again.',
-      );
+      const message =
+        error instanceof Error ? error.message : 'Could not save. Try again.';
+      setNotice(message);
+      toast.error(message);
     } finally {
       lock.current = false;
       setBusy(false);
     }
   }
-  const saveAnimation = (next: SpriteAnimation) =>
-    run(() => animationRepository.saveAnimation(project.id, next));
+  const saveAnimation = (
+    next: SpriteAnimation,
+    successMessage = 'Animation saved.',
+  ) =>
+    run(
+      () => animationRepository.saveAnimation(project.id, next),
+      successMessage,
+    );
   const saveCollection = (next: SpriteCollection) =>
-    run(() => animationRepository.saveCollection(project.id, next));
+    run(
+      () => animationRepository.saveCollection(project.id, next),
+      'Collection saved.',
+    );
   const chooseAnimation = (id: string) => {
     setAnimationId(id);
     setClock({ key: '', playing: false, elapsed: 0 });
@@ -161,7 +173,7 @@ export function useAnimationState() {
         });
         setCollectionId(row.id);
         chooseAnimation('');
-      }),
+      }, 'Collection created.'),
     createAnimation: () =>
       collection &&
       run(async () => {
@@ -178,7 +190,7 @@ export function useAnimationState() {
           revision: 0,
         });
         chooseAnimation(row.id);
-      }),
+      }, 'Animation created.'),
     index: sample.index,
     frame: frameMap.get(animation?.frameIds[sample.index] ?? '') ?? null,
     playing: enabled && current.playing,

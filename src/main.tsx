@@ -5,6 +5,7 @@ import '@fontsource-variable/jetbrains-mono/index.css';
 import '@/styles/index.css';
 import { ThemeProvider } from '@/app/providers/theme-provider';
 import { AppRouter } from '@/app/router/app-router';
+import { Toaster } from '@/shared/components/ui/sonner';
 
 import { startOfflineSupport } from '@/features/offline/offline-store';
 startOfflineSupport();
@@ -16,6 +17,7 @@ createRoot(root).render(
   <StrictMode>
     <ThemeProvider>
       <AppRouter />
+      <Toaster />
     </ThemeProvider>
   </StrictMode>,
 );

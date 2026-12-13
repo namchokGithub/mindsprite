@@ -223,11 +223,24 @@ function FramePages({
   );
 }
 
+function detectDirectionPreset(directions: string[]): string {
+  for (const [key, list] of Object.entries(presets)) {
+    if (
+      list.length === directions.length &&
+      list.every((value, index) => value === directions[index])
+    )
+      return key;
+  }
+  return 'custom';
+}
+
 function CollectionSettings({ collection }: { collection: SpriteCollection }) {
   const a = useAnimation();
   const [draft, setDraft] = useState(collection);
   const [custom, setCustom] = useState(collection.directions.join(', '));
-  const [preset, setPreset] = useState('custom');
+  const [preset, setPreset] = useState(() =>
+    detectDirectionPreset(collection.directions),
+  );
   const [confirm, setConfirm] = useState(false);
   const [framePage, setFramePage] = useState(0);
   const page = Math.min(
@@ -235,8 +248,10 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
     Math.max(0, Math.ceil(a.frames.length / 64) - 1),
   );
   return (
-    <details className="border-t pt-3">
-      <summary className="cursor-pointer text-sm">Collection settings</summary>
+    <details className="rounded-md border bg-background/40 p-3">
+      <summary className="cursor-pointer text-xs font-medium select-none">
+        Collection settings
+      </summary>
       <form
         className="mt-3 space-y-3"
         onSubmit={(e) => {
@@ -266,7 +281,12 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
             aria-label="Directions"
             className={selectClass}
             value={preset}
-            onChange={(e) => setPreset(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setPreset(next);
+              if (next !== 'custom' && presets[next])
+                setCustom(presets[next].join(', '));
+            }}
           >
             <option value="single">Single</option>
             <option value="four">Four directions</option>
@@ -285,67 +305,122 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
           </label>
         )}
         <FramePages page={page} count={a.frames.length} onPage={setFramePage} />
-        <fieldset className="max-h-44 space-y-1 overflow-auto">
-          <legend className="mb-2 text-xs">Collection frames</legend>
-          {a.frames.slice(page * 64, (page + 1) * 64).map((f, i) => (
-            <label key={f.id} className="flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={draft.frameIds.includes(f.id)}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    frameIds: e.target.checked
-                      ? [...draft.frameIds, f.id]
-                      : draft.frameIds.filter((id) => id !== f.id),
-                  })
+        <fieldset className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <legend className="text-xs">
+              Collection frames ({draft.frameIds.length} / {a.frames.length})
+            </legend>
+            <div className="flex flex-wrap gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-6 px-2 text-[11px]"
+                disabled={draft.frameIds.length === a.frames.length}
+                onClick={() =>
+                  setDraft({ ...draft, frameIds: a.frames.map((f) => f.id) })
                 }
-              />
-              Frame {page * 64 + i + 1}
-            </label>
-          ))}
+              >
+                Select all
+              </Button>
+              {a.selectedFrames.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 px-2 text-[11px]"
+                  onClick={() =>
+                    setDraft({
+                      ...draft,
+                      frameIds: a.selectedFrames.map((f) => f.id),
+                    })
+                  }
+                >
+                  Use selected
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-6 px-2 text-[11px]"
+                disabled={draft.frameIds.length === 0}
+                onClick={() => setDraft({ ...draft, frameIds: [] })}
+              >
+                Clear
+              </Button>
+            </div>
+          </div>
+          <div className="grid max-h-44 grid-cols-2 gap-1 overflow-auto rounded border p-2">
+            {a.frames.slice(page * 64, (page + 1) * 64).map((f, i) => (
+              <label
+                key={f.id}
+                className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs hover:bg-accent"
+              >
+                <input
+                  type="checkbox"
+                  checked={draft.frameIds.includes(f.id)}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      frameIds: e.target.checked
+                        ? [...draft.frameIds, f.id]
+                        : draft.frameIds.filter((id) => id !== f.id),
+                    })
+                  }
+                />
+                Frame {page * 64 + i + 1}
+              </label>
+            ))}
+          </div>
         </fieldset>
         <p className="text-xs text-muted-foreground">
           Removing frames also removes their timeline entries. Removed
           directions use the first remaining direction.
         </p>
-        <Button size="sm" type="submit" disabled={a.busy}>
-          Save collection
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button size="sm" type="submit" disabled={a.busy}>
+            Save collection
+          </Button>
+          <Button
+            size="sm"
+            type="button"
+            variant="ghost"
+            disabled={a.busy}
+            onClick={() => setConfirm(true)}
+          >
+            Delete collection
+          </Button>
+        </div>
       </form>
-      <Button
-        size="sm"
-        variant="ghost"
-        className="mt-2"
-        disabled={a.busy}
-        onClick={() => setConfirm(true)}
-      >
-        Delete collection
-      </Button>
       {confirm && (
-        <div role="alert" className="space-y-2 text-xs">
+        <div role="alert" className="mt-3 space-y-2 border-t pt-3 text-xs">
           <p>
             Delete this collection and its animations? Source frames are kept.
           </p>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={a.busy}
-            onClick={() =>
-              void a.run(() =>
-                animationRepository.deleteCollection(
-                  a.project.id,
-                  collection.id,
-                  collection.revision,
-                ),
-              )
-            }
-          >
-            Confirm delete collection
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
-            Cancel
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={a.busy}
+              onClick={() =>
+                void a.run(
+                  () =>
+                    animationRepository.deleteCollection(
+                      a.project.id,
+                      collection.id,
+                      collection.revision,
+                    ),
+                  'Collection deleted.',
+                )
+              }
+            >
+              Confirm delete collection
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
+              Cancel
+            </Button>
+          </div>
         </div>
       )}
     </details>
@@ -412,7 +487,17 @@ export function Inspector() {
               ))}
             </select>
           </label>
-          <div className="flex items-center justify-between">
+          <p className="text-xs text-muted-foreground">
+            {a.collection.frameIds.length}{' '}
+            {a.collection.frameIds.length === 1 ? 'frame' : 'frames'} ·{' '}
+            {a.collection.directions.length}{' '}
+            {a.collection.directions.length === 1 ? 'direction' : 'directions'}
+          </p>
+          <CollectionSettings
+            key={`${a.collection.id}:${a.collection.revision}`}
+            collection={a.collection}
+          />
+          <div className="flex items-center justify-between border-t pt-4">
             <h3 className="text-sm font-medium">Animations</h3>
             <Button
               size="sm"
@@ -467,12 +552,14 @@ export function Inspector() {
                     variant="outline"
                     disabled={a.busy}
                     onClick={() =>
-                      void a.run(() =>
-                        animationRepository.deleteAnimation(
-                          a.project.id,
-                          confirmation.id,
-                          confirmation.revision,
-                        ),
+                      void a.run(
+                        () =>
+                          animationRepository.deleteAnimation(
+                            a.project.id,
+                            confirmation.id,
+                            confirmation.revision,
+                          ),
+                        'Animation deleted.',
                       )
                     }
                   >
@@ -509,18 +596,21 @@ export function Inspector() {
                         variant="outline"
                         disabled={a.busy}
                         onClick={() =>
-                          void a.saveAnimation({
-                            ...a.animation!,
-                            frameIds: [...a.animation!.frameIds, id],
-                            ...(a.animation!.frameDurationsMs
-                              ? {
-                                  frameDurationsMs: [
-                                    ...a.animation!.frameDurationsMs,
-                                    Math.round(1000 / a.animation!.fps),
-                                  ],
-                                }
-                              : {}),
-                          })
+                          void a.saveAnimation(
+                            {
+                              ...a.animation!,
+                              frameIds: [...a.animation!.frameIds, id],
+                              ...(a.animation!.frameDurationsMs
+                                ? {
+                                    frameDurationsMs: [
+                                      ...a.animation!.frameDurationsMs,
+                                      Math.round(1000 / a.animation!.fps),
+                                    ],
+                                  }
+                                : {}),
+                            },
+                            'Frame added to sequence.',
+                          )
                         }
                       >
                         Frame {(frameIndices.get(id) ?? -1) + 1}
@@ -534,10 +624,6 @@ export function Inspector() {
               Create an animation to arrange and preview these frames.
             </p>
           )}
-          <CollectionSettings
-            key={`${a.collection.id}:${a.collection.revision}`}
-            collection={a.collection}
-          />
         </>
       )}
       <p role="status" className="text-xs text-muted-foreground">
