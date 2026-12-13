@@ -115,7 +115,7 @@ See [Development Guidelines](docs/DEVELOPMENT.md) for formatting, targeted check
 
 - [Getting started](docs/GETTING_STARTED.md) — Workflow, shortcuts, offline access and beta limits
 - [Requirements](docs/requirement/REQUIREMENTS.md) — Product scope, technical decisions, architecture, UX, and MVP acceptance criteria
-- [Implementation Plan](docs/requirement/PLAN.md) — Roadmap, milestones, exit criteria, and testing strategy
+- [Implementation Plan](docs/requirement/PLAN.md) — Remaining release work and post-1.0 planning
 - [Design System Colors](docs/design-system/colors.md) — Monochrome Lime palette and theme guidelines
 - [Architecture](docs/architecture/README.md) — Current module boundaries and persistence/export contracts
 - [Release validation](docs/RELEASE_VALIDATION.md) — Measured workloads, tested environments and limits

@@ -27,3 +27,5 @@ blob-report/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+public/sample

@@ -23,7 +23,7 @@ Shared instructions for AI coding agents working in this repository, regardless 
 - **Implementation Plan:** [docs/requirement/PLAN.md](docs/requirement/PLAN.md)
 - **Design Reference:** [docs/design-system/colors.md](docs/design-system/colors.md)
 
-Follow the incremental vertical-slice roadmap: foundation → core workspace → sprite processing → animation → MVP export/backup → public beta → stable release. Check the relevant PLAN.md milestone exit criteria and the REQUIREMENTS.md MVP Acceptance Criteria before implementing a feature; do not pull later features into the current scope without approval.
+Use small vertical slices for ongoing development. Check the approved scope and acceptance criteria against REQUIREMENTS.md, the implementation history in FEATURE_LIST.md and the current PLAN.md before implementing a feature. P2–P3 requirements are post-1.0 candidates, not authorization to implement them; do not expand scope without approval.
 
 ## Tech Stack
 
@@ -225,7 +225,7 @@ Vitest is configured for colocated `src/**/*.test.ts` using jsdom. Current unit 
 - Planned integration coverage includes database/repositories, persistence, imports, worker communication, processing/export pipelines, and backup/restore.
 - Planned end-to-end coverage follows the import-to-export workflow, project restore, and storage-limit handling. Performance validation covers large images, batch processing, playback, memory, persistence, encoding, and cleanup.
 - Use deterministic image fixtures and regression coverage for confirmed behavioral bugs when test changes are approved. Hand off manual verification where appropriate and report what remains unverified.
-- PLAN.md calls for a complete suite before milestone releases; routine work remains subject to targeted testing and the full-suite restrictions above. Builds are not routine validation for documentation changes.
+- Run the complete test suite before milestone releases, following the gates in docs/RELEASE.md. Routine work remains subject to targeted testing and the full-suite restrictions above. Builds are not routine validation for documentation changes.
 
 Until a testing policy is established, ask before adding or updating automated tests or running tests that may affect external systems or data. Use safe, permitted local validation where available.
 
@@ -237,7 +237,7 @@ Until a testing policy is established, ask before adding or updating automated t
 
 ### Project Documentation Policy
 
-- Use REQUIREMENTS.md for feature scope, architecture intent, UX, and proposed limits; use PLAN.md for milestone sequencing, exit criteria, and the Definition of Done; use colors.md for palette and theme guidance.
+- Use REQUIREMENTS.md for feature scope, architecture intent, UX and proposed limits; use PLAN.md for remaining publication work and approved future milestones. FEATURE_LIST.md records completed M01–M07 features; this document owns development rules and the Definition of Done. Use colors.md for palette and theme guidance.
 - Keep planned, implemented, and verified status distinct. Update affected milestone checkboxes only when the corresponding work is complete and supported by evidence; do not mark the full foundation milestone complete merely because AGENTS.md exists.
 - Current architecture and development guidance live in `docs/architecture/README.md` and `docs/DEVELOPMENT.md`. The requirements list additional proposed ADRs/design documents that are not created yet; create them only when required by approved work.
 - Report conflicts between source documents instead of silently treating one as an implemented decision.
@@ -261,6 +261,23 @@ Until a testing policy is established, ask before adding or updating automated t
 - When suggesting a message at task completion, describe only changes made for the current task, excluding unrelated user changes, regardless of staging state.
 
 Example: `fix(sync): preserve local drafts until remote writes succeed`
+
+## Definition of Done
+
+For each approved feature or fix:
+
+- Requirements and acceptance criteria are satisfied within the approved scope.
+- Architecture boundaries and the design system are respected.
+- Relevant checks pass under the testing policy; unavailable verification and remaining limits are reported.
+- Relevant loading, error and recovery states are handled, and resources are released.
+- Original assets remain protected; storage impact and data integrity are considered.
+- Dependencies are necessary and approved when newly introduced.
+- Accessibility and browser compatibility are considered for affected behavior.
+- Affected documentation is updated.
+
+Measure suspected performance bottlenecks before optimizing. Reassess memory, quota, recovery, format limitations and browser capability risks when the affected workflow changes; previous release measurements are evidence for their recorded environment, not universal guarantees.
+
+Completion does not authorize committing, merging, publishing or deploying; follow the Git Rules.
 
 ## Task Completion
 
