@@ -32,7 +32,7 @@ const formats: { id: ExportFormat; label: string }[] = [
   { id: 'zip', label: 'ZIP of PNG frames + JSON' },
   { id: 'json', label: 'JSON metadata' },
 ];
-const selectClass = 'h-9 w-full rounded-md border bg-background px-3 text-sm';
+const selectClass = 'ui-select h-9 pl-3';
 type ExportParams = Parameters<typeof exportFrames>[0];
 
 export function ExportPage() {

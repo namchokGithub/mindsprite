@@ -12,7 +12,7 @@ import { prepareAssetImage } from '@/infrastructure/browser/asset-images';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 
-const field = 'h-9 w-full rounded-md border bg-background px-3 text-sm';
+const field = 'ui-select h-9 pl-3';
 const directions = ['up', 'down', 'left', 'right'] as const;
 const actions = ['idle', 'walk', 'run'] as const;
 type Action = (typeof actions)[number];
@@ -405,7 +405,7 @@ function Playground({ snapshot }: { snapshot: ProjectSnapshot }) {
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
-              className="w-full text-xs"
+              className="block w-full rounded-md border border-input bg-surface/60 p-1.5 text-xs text-muted-foreground"
               onChange={(e) => {
                 const file = e.currentTarget.files?.[0];
                 e.currentTarget.value = '';

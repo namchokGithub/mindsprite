@@ -42,6 +42,7 @@
   --header-height: 3.5rem;
   --sidebar-width: 15rem;
   --status-height: 2rem;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23666666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 .dark {
@@ -64,6 +65,7 @@
   --input: #808080;
   --destructive: #f87171;
   --ring: #b5e853;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 @theme inline {
@@ -109,6 +111,44 @@
   select,
   textarea {
     border-color: var(--input);
+  }
+  select {
+    appearance: none;
+    background-color: var(--surface);
+    color: var(--foreground);
+    background-image: var(--select-chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    background-size: 1rem 1rem;
+    padding-right: 2rem;
+    cursor: pointer;
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+  select:hover:not(:disabled) {
+    border-color: var(--muted-foreground);
+  }
+  select:focus-visible {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 35%, transparent);
+  }
+  select:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  select option,
+  select optgroup {
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+  }
+  input[type='file'] {
+    @apply text-xs text-muted-foreground file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:py-1.5 file:font-sans file:text-xs file:font-medium file:text-foreground file:transition-colors hover:file:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  input[type='color'] {
+    @apply cursor-pointer rounded-md border border-input bg-surface p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring;
   }
   body {
     @apply m-0 min-w-80 bg-background font-sans text-foreground antialiased;
@@ -369,7 +409,10 @@
     @apply mb-6 flex flex-wrap items-center gap-3;
   }
   .project-sort {
-    @apply h-9 max-w-full rounded-md border bg-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50;
+    @apply h-9 max-w-full rounded-md border border-input bg-surface pr-8 pl-3 text-sm text-foreground transition-colors outline-none hover:border-muted-foreground/70 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50;
+  }
+  .ui-select {
+    @apply h-8 w-full rounded-md border border-input bg-surface pr-8 pl-2.5 text-sm text-foreground transition-colors outline-none hover:border-muted-foreground/70 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50;
   }
   .project-grid {
     @apply grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3;
@@ -384,10 +427,10 @@
     @apply size-24 object-contain;
   }
   .project-menu {
-    @apply z-50 min-w-40 rounded-md border bg-popover p-1 text-popover-foreground shadow-md;
+    @apply z-50 min-w-44 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg;
   }
   .project-menu-item {
-    @apply flex cursor-default items-center gap-2 rounded-sm px-3 py-2 text-sm outline-none data-highlighted:bg-accent;
+    @apply flex cursor-pointer items-center gap-2 rounded-sm px-3 py-2 text-sm text-popover-foreground transition-colors outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground;
   }
   .project-dialog-overlay {
     @apply fixed inset-0 z-50 bg-black/60;

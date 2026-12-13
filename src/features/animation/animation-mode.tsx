@@ -65,7 +65,7 @@ export function Toolbar() {
   );
 }
 
-const selectClass = 'h-8 w-full rounded-md border bg-background px-2 text-sm';
+const selectClass = 'ui-select';
 const presets: Record<string, string[]> = {
   single: ['single'],
   four: ['north', 'east', 'south', 'west'],
