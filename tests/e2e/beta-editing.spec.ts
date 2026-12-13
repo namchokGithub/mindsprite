@@ -157,8 +157,9 @@ test('beta editing batches guide slices, trims, erases and restores pixels, and 
     .getByRole('button', { name: 'New animation', exact: true })
     .click();
   await page
-    .getByLabel('Animation preset', { exact: true })
-    .selectOption('walk');
+    .getByRole('combobox', { name: 'Animation preset', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Walk · 8 FPS', exact: true }).click();
   await page
     .getByRole('button', { name: 'Save animation', exact: true })
     .click();

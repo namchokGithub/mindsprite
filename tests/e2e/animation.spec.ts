@@ -1,4 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function selectOption(page: Page, label: string, option: string) {
+  await page.getByRole('combobox', { name: label, exact: true }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+}
 
 test('animation sequences reuse sliced frames, play, reorder and persist settings', async ({
   page,
@@ -60,13 +65,14 @@ test('animation sequences reuse sliced frames, play, reorder and persist setting
   await page.getByLabel('Animation name', { exact: true }).fill('Walk');
   await page.getByLabel('Action', { exact: true }).fill('walk');
   await page.getByLabel('FPS', { exact: true }).fill('4');
-  await page.getByLabel('Playback mode', { exact: true }).selectOption('once');
+  await selectOption(page, 'Playback mode', 'Once');
   await page
     .getByRole('button', { name: 'Save animation', exact: true })
     .click();
+  await expect(page.getByText('Saved locally.', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Save animation', exact: true }),
-  ).toBeEnabled();
+  ).toBeDisabled();
   await page.getByRole('button', { name: 'Frame 1', exact: true }).click();
   await expect(
     timeline.getByRole('button', { name: /^Timeline frame \d+$/ }),
@@ -131,16 +137,14 @@ test('animation sequences reuse sliced frames, play, reorder and persist setting
   await expect(counter).toHaveText('2 / 3 · 0.75 s');
   await expect.poll(previewColor).toEqual([255, 0, 0, 255]);
   await page.getByText('Collection settings', { exact: true }).click();
-  await page.getByLabel('Directions', { exact: true }).selectOption('eight');
+  await selectOption(page, 'Directions', 'Eight directions');
   await page
     .getByRole('button', { name: 'Save collection', exact: true })
     .click();
-  await expect(page.getByLabel('Direction', { exact: true })).toHaveValue(
-    'north',
-  );
-  await page
-    .getByLabel('Direction', { exact: true })
-    .selectOption('south-east');
+  await expect(
+    page.getByRole('combobox', { name: 'Direction', exact: true }),
+  ).toHaveText('north');
+  await selectOption(page, 'Direction', 'south-east');
   await page
     .getByRole('button', { name: 'Save animation', exact: true })
     .click();
@@ -150,13 +154,13 @@ test('animation sequences reuse sliced frames, play, reorder and persist setting
   await expect(page.getByLabel('Animation name', { exact: true })).toHaveValue(
     'Walk',
   );
-  await expect(page.getByLabel('Direction', { exact: true })).toHaveValue(
-    'south-east',
-  );
+  await expect(
+    page.getByRole('combobox', { name: 'Direction', exact: true }),
+  ).toHaveText('south-east');
   await expect(page.getByLabel('FPS', { exact: true })).toHaveValue('4');
-  await expect(page.getByLabel('Playback mode', { exact: true })).toHaveValue(
-    'once',
-  );
+  await expect(
+    page.getByRole('combobox', { name: 'Playback mode', exact: true }),
+  ).toHaveText('Once');
   await expect(timeline.locator('[data-frame-id]')).toHaveCount(3);
   await expect
     .poll(() =>
@@ -168,11 +172,14 @@ test('animation sequences reuse sliced frames, play, reorder and persist setting
   await page
     .getByRole('button', { name: 'New animation', exact: true })
     .click();
-  await expect(
-    page
-      .getByRole('combobox', { name: 'Animation', exact: true })
-      .locator('option'),
-  ).toHaveCount(2);
+  const animationSelect = page.getByRole('combobox', {
+    name: 'Animation',
+    exact: true,
+  });
+  await expect(animationSelect).toHaveText(/New animation/);
+  await animationSelect.click();
+  await expect(page.getByRole('option')).toHaveCount(2);
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   const paused = await counter.textContent();
@@ -191,11 +198,10 @@ test('animation sequences reuse sliced frames, play, reorder and persist setting
   await page
     .getByRole('button', { name: 'Confirm delete animation', exact: true })
     .click();
-  await expect(
-    page
-      .getByRole('combobox', { name: 'Animation', exact: true })
-      .locator('option'),
-  ).toHaveCount(1);
+  await expect(animationSelect).toHaveText(/Walk/);
+  await animationSelect.click();
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await page.keyboard.press('Escape');
   await expect(page.getByLabel('Animation name', { exact: true })).toHaveValue(
     'Walk',
   );

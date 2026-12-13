@@ -2,6 +2,10 @@
 
 **Slice. Animate. Export.**
 
+![img](public/images/SCR-20261213-nuol.png)
+
+_Template sheet from: [www.hiddenone-sprites.com/templates.html](https://www.hiddenone-sprites.com/templates.html)_
+
 Mindsprite is a lightweight, privacy-first, browser-based sprite management toolkit designed for game developers, pixel artists, and digital creators.
 
 Import sprite sheets, slice individual frames, refine and align them, organize animations, preview playback, and export game-ready assets directly from your browser.
