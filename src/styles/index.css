@@ -150,6 +150,9 @@
   input[type='color'] {
     @apply cursor-pointer rounded-md border border-input bg-surface p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring;
   }
+  html {
+    scrollbar-gutter: stable;
+  }
   body {
     @apply m-0 min-w-80 bg-background font-sans text-foreground antialiased;
   }
@@ -482,7 +485,7 @@
 
 @layer components {
   .workspace-root {
-    @apply grid min-w-0 bg-background;
+    @apply grid min-w-0 overflow-hidden bg-background;
     height: 100dvh;
     grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   }
@@ -649,6 +652,7 @@
   .workspace-root {
     height: auto;
     min-height: 100dvh;
+    overflow: visible;
   }
   .workspace-main {
     display: flex;

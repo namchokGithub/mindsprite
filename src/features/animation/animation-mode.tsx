@@ -87,12 +87,24 @@ const presets: Record<string, string[]> = {
   ],
 };
 
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
 function AnimationSettings({ animation }: { animation: SpriteAnimation }) {
   const a = useAnimation();
   const [draft, setDraft] = useState(animation);
   const [presetValue, setPresetValue] = useState('custom');
+  const isDirty =
+    draft.name.trim() !== animation.name.trim() ||
+    draft.action.trim() !== animation.action.trim() ||
+    draft.direction !== animation.direction ||
+    draft.fps !== animation.fps ||
+    draft.loopMode !== animation.loopMode ||
+    Boolean(draft.frameDurationsMs) !== Boolean(animation.frameDurationsMs);
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (!isDirty) return;
     void a.saveAnimation(draft);
   };
   return (
@@ -193,7 +205,7 @@ function AnimationSettings({ animation }: { animation: SpriteAnimation }) {
           </SelectContent>
         </Select>
       </div>
-      <Button type="submit" size="sm" disabled={a.busy}>
+      <Button type="submit" size="sm" disabled={a.busy || !isDirty}>
         Save animation
       </Button>
     </form>
@@ -264,6 +276,17 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
     framePage,
     Math.max(0, Math.ceil(a.frames.length / 64) - 1),
   );
+  const resolvedDirections =
+    preset === 'custom'
+      ? custom
+          .split(',')
+          .map((d) => d.trim())
+          .filter(Boolean)
+      : presets[preset]!;
+  const isDirty =
+    draft.name.trim() !== collection.name.trim() ||
+    !sameList(resolvedDirections, collection.directions) ||
+    !sameList(draft.frameIds, collection.frameIds);
   return (
     <details className="rounded-md border bg-background/40 p-3">
       <summary className="cursor-pointer text-xs font-medium select-none">
@@ -273,14 +296,8 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
         className="mt-3 space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          const directions =
-            preset === 'custom'
-              ? custom
-                  .split(',')
-                  .map((d) => d.trim())
-                  .filter(Boolean)
-              : presets[preset]!;
-          void a.saveCollection({ ...draft, directions });
+          if (!isDirty) return;
+          void a.saveCollection({ ...draft, directions: resolvedDirections });
         }}
       >
         <label className="block space-y-1 text-xs">
@@ -398,7 +415,7 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
           directions use the first remaining direction.
         </p>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button size="sm" type="submit" disabled={a.busy}>
+          <Button size="sm" type="submit" disabled={a.busy || !isDirty}>
             Save collection
           </Button>
           <Button
