@@ -496,11 +496,14 @@
     @apply grid min-h-0 min-w-0 overflow-hidden outline-none;
   }
   .workspace-panel {
-    @apply min-h-0 min-w-0 overflow-y-auto bg-surface;
+    @apply min-h-0 min-w-0 overflow-x-hidden overflow-y-scroll bg-surface;
+  }
+  .subtle-scroll {
+    overflow-x: hidden;
+    overflow-y: scroll;
   }
   .workspace-panel,
   .subtle-scroll {
-    scrollbar-gutter: stable;
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;
   }

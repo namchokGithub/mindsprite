@@ -370,7 +370,7 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
               </Button>
             </div>
           </div>
-          <div className="subtle-scroll grid max-h-44 grid-cols-2 gap-1 overflow-auto rounded border p-2">
+          <div className="subtle-scroll grid max-h-44 grid-cols-2 gap-1 rounded border p-2">
             {a.frames.slice(page * 64, (page + 1) * 64).map((f, i) => (
               <label
                 key={f.id}
