@@ -7,6 +7,13 @@ import type {
 import { animationRepository } from '@/features/storage/storage';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/select';
 import { useAnimation } from './animation-context';
 
 export function Toolbar() {
@@ -65,7 +72,6 @@ export function Toolbar() {
   );
 }
 
-const selectClass = 'ui-select';
 const presets: Record<string, string[]> = {
   single: ['single'],
   four: ['north', 'east', 'south', 'west'],
@@ -84,20 +90,19 @@ const presets: Record<string, string[]> = {
 function AnimationSettings({ animation }: { animation: SpriteAnimation }) {
   const a = useAnimation();
   const [draft, setDraft] = useState(animation);
+  const [presetValue, setPresetValue] = useState('custom');
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void a.saveAnimation(draft);
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <label className="block space-y-1 text-xs">
-        Animation preset
-        <select
-          className={selectClass}
-          aria-label="Animation preset"
-          defaultValue=""
-          onChange={(event) => {
-            const preset = event.target.value;
+      <div className="space-y-1 text-xs">
+        <span>Animation preset</span>
+        <Select
+          value={presetValue}
+          onValueChange={(preset) => {
+            setPresetValue(preset);
             if (preset !== 'idle' && preset !== 'walk' && preset !== 'run')
               return;
             const { frameDurationsMs: _durations, ...value } = draft;
@@ -110,12 +115,17 @@ function AnimationSettings({ animation }: { animation: SpriteAnimation }) {
             });
           }}
         >
-          <option value="">Custom settings</option>
-          <option value="idle">Idle · 4 FPS</option>
-          <option value="walk">Walk · 8 FPS</option>
-          <option value="run">Run · 12 FPS</option>
-        </select>
-      </label>
+          <SelectTrigger aria-label="Animation preset">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="custom">Custom settings</SelectItem>
+            <SelectItem value="idle">Idle · 4 FPS</SelectItem>
+            <SelectItem value="walk">Walk · 8 FPS</SelectItem>
+            <SelectItem value="run">Run · 12 FPS</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
       <label className="block space-y-1 text-xs">
         Animation name
         <Input
@@ -134,19 +144,24 @@ function AnimationSettings({ animation }: { animation: SpriteAnimation }) {
           onChange={(e) => setDraft({ ...draft, action: e.target.value })}
         />
       </label>
-      <label className="block space-y-1 text-xs">
-        Direction
-        <select
-          aria-label="Direction"
-          className={selectClass}
+      <div className="space-y-1 text-xs">
+        <span>Direction</span>
+        <Select
           value={draft.direction}
-          onChange={(e) => setDraft({ ...draft, direction: e.target.value })}
+          onValueChange={(direction) => setDraft({ ...draft, direction })}
         >
-          {a.collection?.directions.map((d) => (
-            <option key={d}>{d}</option>
-          ))}
-        </select>
-      </label>
+          <SelectTrigger aria-label="Direction">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {a.collection?.directions.map((d) => (
+              <SelectItem key={d} value={d}>
+                {d}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       <label className="block space-y-1 text-xs">
         FPS
         <Input
@@ -159,23 +174,25 @@ function AnimationSettings({ animation }: { animation: SpriteAnimation }) {
           onChange={(e) => setDraft({ ...draft, fps: Number(e.target.value) })}
         />
       </label>
-      <label className="block space-y-1 text-xs">
-        Playback mode
-        <select
-          aria-label="Playback mode"
-          className={selectClass}
+      <div className="space-y-1 text-xs">
+        <span>Playback mode</span>
+        <Select
           value={draft.loopMode}
-          onChange={(e) => {
-            const mode = e.target.value;
+          onValueChange={(mode) => {
             if (mode === 'loop' || mode === 'once' || mode === 'ping-pong')
               setDraft({ ...draft, loopMode: mode });
           }}
         >
-          <option value="loop">Loop</option>
-          <option value="once">Once</option>
-          <option value="ping-pong">Ping-pong</option>
-        </select>
-      </label>
+          <SelectTrigger aria-label="Playback mode">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="loop">Loop</SelectItem>
+            <SelectItem value="once">Once</SelectItem>
+            <SelectItem value="ping-pong">Ping-pong</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
       <Button type="submit" size="sm" disabled={a.busy}>
         Save animation
       </Button>
@@ -275,25 +292,27 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
         </label>
-        <label className="block space-y-1 text-xs">
-          Directions
-          <select
-            aria-label="Directions"
-            className={selectClass}
+        <div className="space-y-1 text-xs">
+          <span>Directions</span>
+          <Select
             value={preset}
-            onChange={(e) => {
-              const next = e.target.value;
+            onValueChange={(next) => {
               setPreset(next);
               if (next !== 'custom' && presets[next])
                 setCustom(presets[next].join(', '));
             }}
           >
-            <option value="single">Single</option>
-            <option value="four">Four directions</option>
-            <option value="eight">Eight directions</option>
-            <option value="custom">Custom</option>
-          </select>
-        </label>
+            <SelectTrigger aria-label="Directions">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="single">Single</SelectItem>
+              <SelectItem value="four">Four directions</SelectItem>
+              <SelectItem value="eight">Eight directions</SelectItem>
+              <SelectItem value="custom">Custom</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         {preset === 'custom' && (
           <label className="block space-y-1 text-xs">
             Custom directions (comma separated)
@@ -472,21 +491,21 @@ export function Inspector() {
         </p>
       ) : (
         <>
-          <label className="block space-y-1 text-xs">
-            Collection
-            <select
-              aria-label="Collection"
-              className={selectClass}
-              value={a.collection.id}
-              onChange={(e) => a.chooseCollection(e.target.value)}
-            >
-              {a.collections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="space-y-1 text-xs">
+            <span>Collection</span>
+            <Select value={a.collection.id} onValueChange={a.chooseCollection}>
+              <SelectTrigger aria-label="Collection">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {a.collections.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <p className="text-xs text-muted-foreground">
             {a.collection.frameIds.length}{' '}
             {a.collection.frameIds.length === 1 ? 'frame' : 'frames'} ·{' '}
@@ -510,23 +529,26 @@ export function Inspector() {
           </div>
           {a.animation ? (
             <>
-              <label className="block space-y-1 text-xs">
-                Animation
-                <select
-                  aria-label="Animation"
-                  className={selectClass}
+              <div className="space-y-1 text-xs">
+                <span>Animation</span>
+                <Select
                   value={a.animation.id}
-                  onChange={(e) => a.chooseAnimation(e.target.value)}
+                  onValueChange={a.chooseAnimation}
                 >
-                  {a.animations
-                    .filter((row) => row.collectionId === a.collection?.id)
-                    .map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.name} · {row.action} / {row.direction}
-                      </option>
-                    ))}
-                </select>
-              </label>
+                  <SelectTrigger aria-label="Animation">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {a.animations
+                      .filter((row) => row.collectionId === a.collection?.id)
+                      .map((row) => (
+                        <SelectItem key={row.id} value={row.id}>
+                          {row.name} · {row.action} / {row.direction}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <AnimationSettings
                 key={`${a.animation.id}:${a.animation.revision}`}
                 animation={a.animation}
