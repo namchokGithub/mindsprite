@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import { ArrowLeft, Archive, Download, RefreshCw } from 'lucide-react';
+import {
+  ArrowLeft,
+  Archive,
+  Download,
+  Pause,
+  Play,
+  RefreshCw,
+} from 'lucide-react';
+import { createPlaybackSampler } from '@/core/animation/playback';
 import type { ProjectSnapshot } from '@/core/archive/project-archive';
 import { exportBasename } from '@/core/export/naming';
 import {
@@ -17,7 +25,9 @@ import { downloadBlob } from '@/infrastructure/browser/download';
 import {
   describeExport,
   exportFrames,
+  renderAnimatedPreview,
   renderSheetPreview,
+  type AnimatedPreviewData,
 } from '@/infrastructure/export/export-frames';
 import { Button } from '@/shared/components/ui/button';
 import { Checkbox } from '@/shared/components/ui/checkbox';
@@ -77,7 +87,204 @@ export function ExportPage() {
   );
 }
 
+function AnimatedExportPreview({ params }: { params: ExportParams }) {
+  const animation = params.animation!;
+  const [attempt, setAttempt] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [frameIndex, setFrameIndex] = useState(0);
+  const [preview, setPreview] = useState<{
+    params: ExportParams;
+    data?: AnimatedPreviewData;
+    error?: string;
+  }>();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const elapsedRef = useRef(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let created: AnimatedPreviewData | undefined;
+    const timer = setTimeout(() => {
+      void renderAnimatedPreview(params, { signal: controller.signal })
+        .then((data) => {
+          if (controller.signal.aborted) {
+            data.dispose();
+            return;
+          }
+          created = data;
+          elapsedRef.current = 0;
+          setFrameIndex(0);
+          setPlaying(true);
+          setPreview({ params, data });
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted)
+            setPreview({
+              params,
+              error:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not render preview.',
+            });
+        });
+    }, 180);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      created?.dispose();
+    };
+  }, [params, attempt]);
+
+  const current = preview?.params === params ? preview : undefined;
+  const data = current?.data;
+
+  const sampler = useMemo(
+    () =>
+      data
+        ? createPlaybackSampler(
+            data.frames.length,
+            animation.fps,
+            animation.loopMode,
+            animation.frameDurationsMs,
+          )
+        : null,
+    [data, animation.fps, animation.loopMode, animation.frameDurationsMs],
+  );
+
+  const draw = useCallback(
+    (index: number) => {
+      const el = canvasRef.current;
+      const bitmap = data?.frames[index];
+      if (!el || !bitmap || !data) return;
+      if (el.width !== data.width || el.height !== data.height) {
+        el.width = data.width;
+        el.height = data.height;
+      }
+      const ctx = el.getContext('2d');
+      if (!ctx) return;
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, el.width, el.height);
+      ctx.drawImage(bitmap, 0, 0);
+    },
+    [data],
+  );
+
+  const shownIndexRef = useRef(0);
+
+  useEffect(() => {
+    if (!data) return;
+    shownIndexRef.current = 0;
+    draw(0);
+  }, [data, draw]);
+
+  useEffect(() => {
+    if (!data || !sampler || !playing || data.frames.length <= 1) return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      elapsedRef.current += Math.max(0, now - last);
+      last = now;
+      const pos = sampler.sample(elapsedRef.current);
+      if (pos.index >= 0 && pos.index !== shownIndexRef.current) {
+        shownIndexRef.current = pos.index;
+        draw(pos.index);
+        setFrameIndex(pos.index);
+      }
+      if (pos.finished) {
+        setPlaying(false);
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [data, sampler, playing, draw]);
+
+  return (
+    <div className="space-y-2">
+      <div className="workspace-checkerboard flex min-h-72 items-center justify-center overflow-auto rounded-md border p-6">
+        {current?.error ? (
+          <p role="alert" className="max-w-md text-sm text-muted-foreground">
+            {current.error}
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() => setAttempt((n) => n + 1)}
+            >
+              Retry preview
+            </Button>
+          </p>
+        ) : data ? (
+          <canvas
+            ref={canvasRef}
+            width={data.width}
+            height={data.height}
+            role="img"
+            aria-label="Export output preview"
+            className="h-72 w-full object-contain [image-rendering:pixelated]"
+          />
+        ) : (
+          <p role="status" className="text-sm text-muted-foreground">
+            Preparing animated preview…
+          </p>
+        )}
+      </div>
+      {data && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (
+                  !playing &&
+                  animation.loopMode === 'once' &&
+                  sampler &&
+                  elapsedRef.current >= sampler.duration
+                ) {
+                  elapsedRef.current = 0;
+                  shownIndexRef.current = 0;
+                  draw(0);
+                  setFrameIndex(0);
+                }
+                setPlaying((p) => !p);
+              }}
+            >
+              {playing ? (
+                <>
+                  <Pause size={14} aria-hidden="true" />
+                  Pause
+                </>
+              ) : (
+                <>
+                  <Play size={14} aria-hidden="true" />
+                  Play
+                </>
+              )}
+            </Button>
+            <span className="font-mono">
+              Frame {Math.min(frameIndex + 1, data.frames.length)} /{' '}
+              {data.frames.length} · {animation.fps} FPS · {animation.loopMode}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ExportPreview({ params }: { params: ExportParams }) {
+  const isAnim =
+    (params.settings.format === 'gif' ||
+      params.settings.format === 'apng' ||
+      params.settings.format === 'animated-webp') &&
+    !!params.animation;
+  if (isAnim) return <AnimatedExportPreview params={params} />;
+  return <StaticExportPreview params={params} />;
+}
+
+function StaticExportPreview({ params }: { params: ExportParams }) {
   const [attempt, setAttempt] = useState(0);
   const [preview, setPreview] = useState<{
     params: ExportParams;
@@ -649,7 +856,7 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
               {settings.format === 'sheet' || settings.format === 'json'
                 ? 'Preview uses the final sheet layout and output scale.'
                 : animated
-                  ? 'Preview shows the first frame. Generate the animation to preview encoded playback.'
+                  ? 'Preview plays the animation using saved timing and output scale. Generate to download the encoded file.'
                   : settings.format === 'zip'
                     ? 'Preview shows the first PNG. Each sequence entry receives a distinct numbered file.'
                     : 'Preview shows the image at the selected output scale.'}

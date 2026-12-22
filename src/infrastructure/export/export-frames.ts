@@ -288,6 +288,71 @@ export function renderSheetPreview(
     true,
   );
 }
+export interface AnimatedPreviewData {
+  width: number;
+  height: number;
+  frames: ImageBitmap[];
+  dispose(): void;
+}
+export async function renderAnimatedPreview(
+  request: ExportRequest,
+  options: ExportOptions = {},
+): Promise<AnimatedPreviewData> {
+  request = prepareRequest(request);
+  const summary = describeExport(request);
+  const previewScale = Math.min(
+    1,
+    512 / Math.max(summary.width, summary.height),
+  );
+  const width = Math.max(1, Math.round(summary.width * previewScale));
+  const height = Math.max(1, Math.round(summary.height * previewScale));
+  const target = canvas(width, height, request.settings.background);
+  const unique = new Map<string, ImageBitmap>();
+  const disposeUnique = () => {
+    for (const bitmap of unique.values()) bitmap.close();
+    unique.clear();
+  };
+  let renderer: ReturnType<typeof createRenderer> | undefined;
+  try {
+    renderer = createRenderer(request, options.signal);
+    const frames: ImageBitmap[] = [];
+    for (const frame of request.frames) {
+      let cached = unique.get(frame.id);
+      if (!cached) {
+        const bitmap = await renderer.frame(frame);
+        throwIfAborted(options.signal);
+        const size = scaledSize(frameSize(frame), request.settings.scale);
+        target.context.clearRect(0, 0, width, height);
+        if (request.settings.background) {
+          target.context.fillStyle = request.settings.background;
+          target.context.fillRect(0, 0, width, height);
+        }
+        target.context.drawImage(
+          bitmap,
+          Math.floor((summary.width - size.width) / 2) * previewScale,
+          Math.floor((summary.height - size.height) / 2) * previewScale,
+          size.width * previewScale,
+          size.height * previewScale,
+        );
+        cached = await createImageBitmap(target.element);
+        if (options.signal?.aborted) {
+          cached.close();
+          throw new DOMException('Export cancelled.', 'AbortError');
+        }
+        unique.set(frame.id, cached);
+      }
+      frames.push(cached);
+    }
+    return { width, height, frames, dispose: disposeUnique };
+  } catch (error) {
+    disposeUnique();
+    throw error;
+  } finally {
+    renderer?.dispose();
+    target.element.width = 0;
+    target.element.height = 0;
+  }
+}
 async function pngExport(
   request: ExportRequest,
   options: ExportOptions,
