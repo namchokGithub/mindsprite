@@ -12,7 +12,9 @@ import {
   useFrameCommands,
 } from '@/features/workspace/workspace-context';
 import { Button } from '@/shared/components/ui/button';
-import { Input } from '@/shared/components/ui/input';
+import { ColorInput } from '@/shared/components/ui/color-input';
+import { NumberInput } from '@/shared/components/ui/number-input';
+import { Slider } from '@/shared/components/ui/slider';
 import {
   describeEdit,
   fromHex,
@@ -326,13 +328,12 @@ function NumberField({
   return (
     <label className="grid gap-1 text-xs text-muted-foreground">
       {label}
-      <Input
-        type="number"
+      <NumberInput
         inputMode="numeric"
         step={1}
         min={min}
         max={max}
-        className="h-8 font-mono"
+        className="h-8"
         aria-invalid={invalid || undefined}
         value={Number.isNaN(value) ? '' : value}
         onChange={(event) => onChange(event.target.valueAsNumber)}
@@ -546,21 +547,16 @@ function BackgroundControls({
   return (
     <div className="grid gap-3">
       <div className="flex items-center gap-2">
-        <input
-          type="color"
+        <ColorInput
           aria-label="Background color"
-          className="h-8 w-10 cursor-pointer rounded border bg-surface"
           value={toHex(edit.color)}
           onChange={(event) => {
             const color = fromHex(event.target.value);
             if (color) dispatch({ type: 'pick', color });
           }}
         />
-        <span className="grid min-w-0 flex-1">
-          <span className="font-mono text-xs">{toHex(edit.color)}</span>
-          <span className="text-xs text-muted-foreground">
-            {COLOR_SOURCE[colorSource]}
-          </span>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+          {COLOR_SOURCE[colorSource]}
         </span>
         <Button
           size="sm"
@@ -577,21 +573,22 @@ function BackgroundControls({
           Click a pixel of the frame on the canvas.
         </p>
       )}
-      <label className="grid gap-1 text-xs text-muted-foreground">
+      <div className="grid gap-1 text-xs text-muted-foreground">
         <span className="flex justify-between">
           Tolerance
           <span className="font-mono text-foreground">{edit.tolerance}</span>
         </span>
-        <input
-          type="range"
+        <Slider
+          aria-label="Tolerance"
           min={0}
           max={255}
           step={1}
-          className="accent-[var(--accent-text)]"
-          value={edit.tolerance}
-          onChange={(event) => set({ tolerance: event.target.valueAsNumber })}
+          value={[edit.tolerance]}
+          onValueChange={([tolerance]) => {
+            if (tolerance !== undefined) set({ tolerance });
+          }}
         />
-      </label>
+      </div>
       <Choice
         label="Removal mode"
         value={edit.mode}

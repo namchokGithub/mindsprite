@@ -2,6 +2,14 @@ import { useState } from 'react';
 import { DEFAULT_EXPORT_SETTINGS } from '@/core/export/export-settings';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
+import { NumberInput } from '@/shared/components/ui/number-input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/select';
 import { usePreferencesStore, type ShortcutAction } from './preferences-store';
 const labels: Record<ShortcutAction, string> = {
   source: 'Source mode',
@@ -35,14 +43,11 @@ export function PreferencesPanel() {
           settings from the Export Center.
         </p>
         <div className="mt-4 flex flex-wrap items-end gap-4">
-          <label className="text-sm">
-            Format
-            <select
-              aria-label="Default export format"
-              className="project-sort mt-2 block"
+          <div className="space-y-2 text-sm">
+            <span className="block">Format</span>
+            <Select
               value={exportDefaults.format}
-              onChange={(e) => {
-                const format = e.target.value;
+              onValueChange={(format) => {
                 if (
                   format === 'sheet' ||
                   format === 'png' ||
@@ -56,21 +61,28 @@ export function PreferencesPanel() {
                   setExportDefaults({ ...exportDefaults, format });
               }}
             >
-              <option value="sheet">PNG sprite sheet</option>
-              <option value="png">PNG frame</option>
-              <option value="gif">GIF animation</option>
-              <option value="zip">ZIP frames</option>
-              <option value="json">JSON metadata</option>
-              <option value="webp">WebP frame</option>
-              <option value="apng">APNG animation</option>
-              <option value="animated-webp">Animated WebP</option>
-            </select>
-          </label>
+              <SelectTrigger
+                aria-label="Default export format"
+                className="h-9 w-48"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="sheet">PNG sprite sheet</SelectItem>
+                <SelectItem value="png">PNG frame</SelectItem>
+                <SelectItem value="gif">GIF animation</SelectItem>
+                <SelectItem value="zip">ZIP frames</SelectItem>
+                <SelectItem value="json">JSON metadata</SelectItem>
+                <SelectItem value="webp">WebP frame</SelectItem>
+                <SelectItem value="apng">APNG animation</SelectItem>
+                <SelectItem value="animated-webp">Animated WebP</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <label className="text-sm">
             Scale
-            <Input
-              className="mt-2 w-28"
-              type="number"
+            <NumberInput
+              className="mt-2 w-32"
               min="0.125"
               max="8"
               step="0.125"

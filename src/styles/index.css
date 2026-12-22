@@ -150,6 +150,15 @@
   input[type='color'] {
     @apply cursor-pointer rounded-md border border-input bg-surface p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring;
   }
+  .no-number-spinner {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  .no-number-spinner::-webkit-inner-spin-button,
+  .no-number-spinner::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
   html {
     scrollbar-gutter: stable;
   }

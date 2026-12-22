@@ -197,13 +197,19 @@ test('exports rendered PNG, sheet, ZIP, JSON, GIF, WebP and APNG then restores a
   ).toBeVisible();
   await page
     .getByRole('combobox', { name: 'Export frames', exact: true })
-    .selectOption('all');
+    .click();
+  await page
+    .getByRole('option', { name: 'All project frames', exact: true })
+    .click();
   await page
     .getByRole('textbox', { name: 'File name', exact: true })
     .fill('hero');
   await page
     .getByRole('combobox', { name: 'Sheet layout', exact: true })
-    .selectOption('horizontal');
+    .click();
+  await page
+    .getByRole('option', { name: 'Horizontal strip', exact: true })
+    .click();
   await page
     .getByRole('spinbutton', { name: 'Outer padding', exact: true })
     .fill('1');
@@ -236,7 +242,11 @@ test('exports rendered PNG, sheet, ZIP, JSON, GIF, WebP and APNG then restores a
     name: 'Export format',
     exact: true,
   });
-  await format.selectOption('png');
+  const selectFormat = async (option: string) => {
+    await format.click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
+  await selectFormat('Individual PNG (first frame)');
   await page
     .getByRole('spinbutton', { name: 'Start number', exact: true })
     .fill('7');
@@ -259,7 +269,7 @@ test('exports rendered PNG, sheet, ZIP, JSON, GIF, WebP and APNG then restores a
     ],
   });
 
-  await format.selectOption('zip');
+  await selectFormat('ZIP of PNG frames + JSON');
   const zip = await generatedDownload(page, 'hero.zip');
   expect(zip.filename).toBe('hero.zip');
   const files = unzipSync(zip.bytes);
@@ -289,7 +299,7 @@ test('exports rendered PNG, sheet, ZIP, JSON, GIF, WebP and APNG then restores a
     records(json(zipMetadata).frames).map((frame) => frame.filename),
   ).toEqual(['hero_007.png', 'hero_008.png']);
 
-  await format.selectOption('json');
+  await selectFormat('JSON metadata');
   const metadataOutput = await generatedDownload(page, 'hero.json');
   expect(metadataOutput.filename).toBe('hero.json');
   const metadata = json(metadataOutput.bytes);
@@ -323,7 +333,7 @@ test('exports rendered PNG, sheet, ZIP, JSON, GIF, WebP and APNG then restores a
     { x: 8, y: 0, width: 8, height: 8 },
   ]);
 
-  await format.selectOption('gif');
+  await selectFormat('Animated GIF');
   const gif = await generatedDownload(page, 'hero.gif');
   expect(gif.filename).toBe('hero.gif');
   expect(
@@ -340,7 +350,7 @@ test('exports rendered PNG, sheet, ZIP, JSON, GIF, WebP and APNG then restores a
     ],
   });
 
-  await format.selectOption('webp');
+  await selectFormat('Individual WebP (first frame)');
   const webp = await generatedDownload(page, 'hero_007.webp');
   const still = await decoded(page, webp.bytes, 'image/webp', [
     [0, 0],
@@ -350,13 +360,13 @@ test('exports rendered PNG, sheet, ZIP, JSON, GIF, WebP and APNG then restores a
   expect(still.pixels[0]?.[3]).toBe(0);
   expect(still.pixels[1]?.[0]).toBeGreaterThan(220);
   expect(still.pixels[1]?.[3]).toBe(255);
-  await format.selectOption('apng');
+  await selectFormat('Animated PNG (APNG)');
   const apng = await generatedDownload(page, 'hero.apng');
   expect(await animationFrames(page, apng.bytes, 'image/png')).toEqual([
     { width: 16, height: 16, rgba: [255, 0, 0, 255], alpha: 0 },
     { width: 16, height: 16, rgba: [0, 255, 0, 255], alpha: 0 },
   ]);
-  await format.selectOption('animated-webp');
+  await selectFormat('Animated WebP');
   const animatedWebp = await generatedDownload(page, 'hero.webp');
   const webpFrames = await animationFrames(
     page,
@@ -435,10 +445,16 @@ test('exports rendered PNG, sheet, ZIP, JSON, GIF, WebP and APNG then restores a
   await page.getByRole('link', { name: 'Export Center', exact: true }).click();
   await page
     .getByRole('combobox', { name: 'Export frames', exact: true })
-    .selectOption('all');
+    .click();
+  await page
+    .getByRole('option', { name: 'All project frames', exact: true })
+    .click();
   await page
     .getByRole('combobox', { name: 'Export format', exact: true })
-    .selectOption('json');
+    .click();
+  await page
+    .getByRole('option', { name: 'JSON metadata', exact: true })
+    .click();
   const restoredMetadata = json((await generatedDownload(page)).bytes);
   const restoredFrames = records(restoredMetadata.frames);
   expect(restoredFrames).toHaveLength(2);

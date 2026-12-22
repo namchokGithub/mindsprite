@@ -132,7 +132,10 @@ test('processing and export failures can be retried without changing saved frame
     8,
   );
   await page.getByRole('link', { name: 'Export Center', exact: true }).click();
-  await page.getByLabel('Export format', { exact: true }).selectOption('gif');
+  await page
+    .getByRole('combobox', { name: 'Export format', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Animated GIF', exact: true }).click();
   await page
     .getByRole('button', { name: 'Generate export', exact: true })
     .click();

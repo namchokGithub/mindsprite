@@ -118,12 +118,23 @@ test('exports portable PNG, GIF and APNG and reports native WebP capability', as
       },
       { data: Array.from(bytes), mime: type },
     );
+  const formatLabels = {
+    png: 'Individual PNG (first frame)',
+    gif: 'Animated GIF',
+    apng: 'Animated PNG (APNG)',
+    webp: 'Individual WebP (first frame)',
+  } as const;
   for (const format of ['png', 'gif', 'apng'] as const) {
-    await page.getByLabel('Export format').selectOption(format);
-    if (format !== 'png')
+    await page.getByRole('combobox', { name: 'Export format' }).click();
+    await page
+      .getByRole('option', { name: formatLabels[format], exact: true })
+      .click();
+    if (format !== 'png') {
+      await page.getByRole('combobox', { name: 'Export frames' }).click();
       await page
-        .getByLabel('Export frames')
-        .selectOption({ label: 'Walk Down · Walk / Down' });
+        .getByRole('option', { name: 'Walk Down · Walk / Down', exact: true })
+        .click();
+    }
     await page
       .getByLabel('File name', { exact: true })
       .fill(`release-${format}`);
@@ -177,7 +188,10 @@ test('exports portable PNG, GIF and APNG and reports native WebP capability', as
       .toDataURL('image/webp')
       .startsWith('data:image/webp;'),
   );
-  await page.getByLabel('Export format').selectOption('webp');
+  await page.getByRole('combobox', { name: 'Export format' }).click();
+  await page
+    .getByRole('option', { name: formatLabels.webp, exact: true })
+    .click();
   await page.getByLabel('File name', { exact: true }).fill('release-webp');
   await page
     .getByRole('button', { name: 'Generate export', exact: true })

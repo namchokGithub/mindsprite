@@ -1,12 +1,21 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Pause, Play, SkipBack, SkipForward, Square } from 'lucide-react';
+import {
+  ChevronRight,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  Square,
+} from 'lucide-react';
 import type {
   SpriteAnimation,
   SpriteCollection,
 } from '@/core/models/animation';
 import { animationRepository } from '@/features/storage/storage';
 import { Button } from '@/shared/components/ui/button';
+import { Checkbox } from '@/shared/components/ui/checkbox';
 import { Input } from '@/shared/components/ui/input';
+import { NumberInput } from '@/shared/components/ui/number-input';
 import {
   Select,
   SelectContent,
@@ -176,8 +185,7 @@ function AnimationSettings({ animation }: { animation: SpriteAnimation }) {
       </div>
       <label className="block space-y-1 text-xs">
         FPS
-        <Input
-          type="number"
+        <NumberInput
           min={1}
           max={60}
           step={1}
@@ -288,8 +296,13 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
     !sameList(resolvedDirections, collection.directions) ||
     !sameList(draft.frameIds, collection.frameIds);
   return (
-    <details className="rounded-md border bg-background/40 p-3">
-      <summary className="cursor-pointer text-xs font-medium select-none">
+    <details className="group/details rounded-md border bg-background/40 p-3">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium select-none [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          size={14}
+          className="shrink-0 text-muted-foreground transition-transform group-open/details:rotate-90"
+          aria-hidden="true"
+        />
         Collection settings
       </summary>
       <form
@@ -393,15 +406,15 @@ function CollectionSettings({ collection }: { collection: SpriteCollection }) {
                 key={f.id}
                 className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs hover:bg-accent"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={draft.frameIds.includes(f.id)}
-                  onChange={(e) =>
+                  onCheckedChange={(checked) =>
                     setDraft({
                       ...draft,
-                      frameIds: e.target.checked
-                        ? [...draft.frameIds, f.id]
-                        : draft.frameIds.filter((id) => id !== f.id),
+                      frameIds:
+                        checked === true
+                          ? [...draft.frameIds, f.id]
+                          : draft.frameIds.filter((id) => id !== f.id),
                     })
                   }
                 />
@@ -613,8 +626,13 @@ export function Inspector() {
                   </Button>
                 </div>
               )}
-              <details open>
-                <summary className="cursor-pointer text-sm">
+              <details open className="group/seq">
+                <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm select-none [&::-webkit-details-marker]:hidden">
+                  <ChevronRight
+                    size={14}
+                    className="shrink-0 text-muted-foreground transition-transform group-open/seq:rotate-90"
+                    aria-hidden="true"
+                  />
                   Add frames to sequence
                 </summary>
                 <p className="my-2 text-xs text-muted-foreground">

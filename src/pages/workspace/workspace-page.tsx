@@ -33,6 +33,13 @@ import { isShortcutBlocked } from '@/features/workspace/keyboard';
 import { getEditorMode } from '@/features/workspace/editor-modes';
 import { AnimationProvider } from '@/features/animation/animation-provider';
 import { AnimationPreview } from '@/features/animation/animation-preview';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/select';
 import { AnimationTimeline } from '@/features/animation/animation-timeline';
 import { FrameStrip } from '@/features/workspace/frame-strip';
 import { HistoryControls } from '@/features/workspace/history-controls';
@@ -327,22 +334,27 @@ function Workspace({ data }: { data: WorkspaceData }) {
         >
           100%
         </Button>
-        <select
-          className="project-sort h-8"
-          aria-label="Canvas zoom"
+        <Select
           disabled={!selected}
-          value={zoomPercent}
-          onChange={(event) => zoom(Number(event.target.value) / 100)}
+          value={String(zoomPercent)}
+          onValueChange={(value) => zoom(Number(value) / 100)}
         >
-          {!presets.includes(zoomPercent) && (
-            <option value={zoomPercent}>{zoomPercent}%</option>
-          )}
-          {presets.map((value) => (
-            <option key={value} value={value}>
-              {value}%
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label="Canvas zoom" className="h-8 w-22">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {!presets.includes(zoomPercent) && (
+              <SelectItem value={String(zoomPercent)}>
+                {zoomPercent}%
+              </SelectItem>
+            )}
+            {presets.map((value) => (
+              <SelectItem key={value} value={String(value)}>
+                {value}%
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Button
           variant="ghost"
           size="icon"

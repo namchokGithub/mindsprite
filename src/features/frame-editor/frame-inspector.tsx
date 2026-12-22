@@ -15,7 +15,8 @@ import {
 } from '@/features/workspace/workspace-context';
 import { WorkspaceMessage } from '@/features/workspace/workspace-message';
 import { Button } from '@/shared/components/ui/button';
-import { Input } from '@/shared/components/ui/input';
+import { NumberInput } from '@/shared/components/ui/number-input';
+import { RadioGroup, RadioGroupItem } from '@/shared/components/ui/radio-group';
 import { draftPatches, useFrameEditor } from './draft';
 import { measureFrames } from './measure';
 import { useFrameSize } from './use-frame-size';
@@ -55,13 +56,12 @@ function Field({
   return (
     <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground">
       {label}
-      <Input
-        type="number"
+      <NumberInput
         inputMode="numeric"
         step={1}
         min={min}
         max={max}
-        className="h-8 font-mono"
+        className="h-8"
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
@@ -86,22 +86,22 @@ function Choice<T extends string>({
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="mb-1 text-xs text-muted-foreground">{legend}</legend>
-      {options.map((option) => (
-        <label
-          key={option.value}
-          className="flex items-center gap-2 text-sm has-disabled:opacity-50"
-        >
-          <input
-            type="radio"
-            name={name}
-            className="accent-primary"
-            checked={value === option.value}
-            disabled={option.disabled}
-            onChange={() => onChange(option.value)}
-          />
-          {option.label}
-        </label>
-      ))}
+      <RadioGroup
+        name={name}
+        value={value}
+        onValueChange={(next) => onChange(next as T)}
+        className="gap-1.5"
+      >
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className="flex cursor-pointer items-center gap-2 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-50"
+          >
+            <RadioGroupItem value={option.value} disabled={option.disabled} />
+            {option.label}
+          </label>
+        ))}
+      </RadioGroup>
     </fieldset>
   );
 }

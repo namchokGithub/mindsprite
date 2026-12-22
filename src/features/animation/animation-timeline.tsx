@@ -15,7 +15,7 @@ import {
   sortableKeyboardCoordinates,
   useSortable,
 } from '@dnd-kit/sortable';
-import { Input } from '@/shared/components/ui/input';
+import { NumberInput } from '@/shared/components/ui/number-input';
 import { GripVertical, X } from 'lucide-react';
 import type { Frame } from '@/core/models/frame';
 import { FrameStripItem } from '@/features/workspace/frame-strip';
@@ -57,10 +57,11 @@ function TimelineItem({ frame, index }: { frame: Frame; index: number }) {
       />
       <label className="mt-1 grid gap-1 text-[10px] text-muted-foreground">
         Duration (ms)
-        <Input
+        <NumberInput
           key={`${a.animation?.id}:${a.animation?.revision}`}
-          className="h-7 w-20 font-mono text-xs"
-          type="number"
+          hideStepper
+          className="h-7 w-20"
+          inputClassName="px-1.5 text-xs"
           min={1}
           max={60000}
           step={1}
@@ -178,12 +179,12 @@ export function AnimationTimeline() {
         <div className="flex flex-wrap items-center gap-2 px-3 text-xs">
           <label className="flex items-center gap-2">
             Timeline entry
-            <Input
+            <NumberInput
               aria-label="Timeline entry number"
-              type="number"
               min={1}
               max={ids.length}
-              className="h-7 w-20"
+              className="h-7 w-28"
+              inputClassName="text-xs"
               value={target}
               onChange={(event) => setTarget(event.target.value)}
             />

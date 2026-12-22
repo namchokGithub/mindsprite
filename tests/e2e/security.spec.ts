@@ -77,7 +77,10 @@ test('local asset import, rendering, export and backup send no user data request
   ).toBeVisible();
   await page.getByRole('link', { name: 'Open workspace', exact: true }).click();
   await page.getByRole('link', { name: 'Export Center', exact: true }).click();
-  await page.getByLabel('Export format').selectOption('png');
+  await page.getByRole('combobox', { name: 'Export format' }).click();
+  await page
+    .getByRole('option', { name: 'Individual PNG (first frame)', exact: true })
+    .click();
   await page
     .getByRole('button', { name: 'Generate export', exact: true })
     .click();

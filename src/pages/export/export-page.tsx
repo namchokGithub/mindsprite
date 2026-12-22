@@ -20,7 +20,18 @@ import {
   renderSheetPreview,
 } from '@/infrastructure/export/export-frames';
 import { Button } from '@/shared/components/ui/button';
+import { Checkbox } from '@/shared/components/ui/checkbox';
+import { ColorInput } from '@/shared/components/ui/color-input';
 import { Input } from '@/shared/components/ui/input';
+import { NumberInput } from '@/shared/components/ui/number-input';
+import { Progress } from '@/shared/components/ui/progress';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/select';
 
 const formats: { id: ExportFormat; label: string }[] = [
   { id: 'sheet', label: 'Sprite sheet PNG' },
@@ -32,7 +43,6 @@ const formats: { id: ExportFormat; label: string }[] = [
   { id: 'zip', label: 'ZIP of PNG frames + JSON' },
   { id: 'json', label: 'JSON metadata' },
 ];
-const selectClass = 'ui-select h-9 pl-3';
 type ExportParams = Parameters<typeof exportFrames>[0];
 
 export function ExportPage() {
@@ -319,8 +329,7 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
   ) => (
     <label className="block space-y-1 text-xs">
       {label}
-      <Input
-        type="number"
+      <NumberInput
         min={min}
         max={max}
         step={step}
@@ -387,14 +396,12 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
               {defaultsMessage}
             </p>
           )}
-          <label className="block space-y-1 text-xs">
-            Format
-            <select
-              aria-label="Export format"
-              className={selectClass}
+          <div className="space-y-1 text-xs">
+            <span>Format</span>
+            <Select
               value={settings.format}
-              onChange={(e) => {
-                const format = formats.find((f) => f.id === e.target.value)?.id;
+              onValueChange={(value) => {
+                const format = formats.find((f) => f.id === value)?.id;
                 if (format) {
                   patch({
                     format,
@@ -411,41 +418,49 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
                 }
               }}
             >
-              {formats.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1 text-xs">
-            Frames
-            <select
-              aria-label="Export frames"
-              className={selectClass}
+              <SelectTrigger aria-label="Export format" className="h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {formats.map((f) => (
+                  <SelectItem key={f.id} value={f.id}>
+                    {f.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1 text-xs">
+            <span>Frames</span>
+            <Select
               value={scope}
-              onChange={(e) => {
-                setScope(e.target.value);
-                if (e.target.value.startsWith('animation:'))
+              onValueChange={(value) => {
+                setScope(value);
+                if (value.startsWith('animation:'))
                   patch({ groupByActionDirection: false });
               }}
             >
-              {scope.startsWith('animation:') && !animation && (
-                <option value={scope} disabled>
-                  Animation unavailable
-                </option>
-              )}
-              <option value="all">All project frames</option>
-              {initialIds.length > 0 && (
-                <option value="selected">Workspace selection</option>
-              )}
-              {snapshot.animations.map((a) => (
-                <option key={a.id} value={`animation:${a.id}`}>
-                  {a.name} · {a.action} / {a.direction}
-                </option>
-              ))}
-            </select>
-          </label>
+              <SelectTrigger aria-label="Export frames" className="h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {scope.startsWith('animation:') && !animation && (
+                  <SelectItem value={scope} disabled>
+                    Animation unavailable
+                  </SelectItem>
+                )}
+                <SelectItem value="all">All project frames</SelectItem>
+                {initialIds.length > 0 && (
+                  <SelectItem value="selected">Workspace selection</SelectItem>
+                )}
+                {snapshot.animations.map((a) => (
+                  <SelectItem key={a.id} value={`animation:${a.id}`}>
+                    {a.name} · {a.action} / {a.direction}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           {(settings.format === 'png' || settings.format === 'webp') && (
             <p className="text-xs text-muted-foreground">
               Exports the first frame in the selection. Choose ZIP for all
@@ -455,14 +470,11 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
           {sheet && (
             <div className="space-y-3 border-t pt-4">
               <h2 className="text-sm font-medium">Sheet layout</h2>
-              <label className="block space-y-1 text-xs">
-                Layout
-                <select
-                  aria-label="Sheet layout"
-                  className={selectClass}
+              <div className="space-y-1 text-xs">
+                <span>Layout</span>
+                <Select
                   value={settings.layout}
-                  onChange={(e) => {
-                    const layout = e.target.value;
+                  onValueChange={(layout) => {
                     if (
                       layout === 'grid' ||
                       layout === 'horizontal' ||
@@ -471,11 +483,16 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
                       patch({ layout });
                   }}
                 >
-                  <option value="grid">Uniform grid</option>
-                  <option value="horizontal">Horizontal strip</option>
-                  <option value="vertical">Vertical strip</option>
-                </select>
-              </label>
+                  <SelectTrigger aria-label="Sheet layout" className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="grid">Uniform grid</SelectItem>
+                    <SelectItem value="horizontal">Horizontal strip</SelectItem>
+                    <SelectItem value="vertical">Vertical strip</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 {settings.layout === 'grid' && (
                   <>
@@ -513,23 +530,23 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
               )}
             </div>
             {number('maxTextureSize', 'Maximum texture size', 1, 8192)}
-            <label className="flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
+            <label className="flex cursor-pointer items-center gap-2 text-xs">
+              <Checkbox
                 checked={settings.powerOfTwo}
-                onChange={(e) => patch({ powerOfTwo: e.target.checked })}
+                onCheckedChange={(checked) =>
+                  patch({ powerOfTwo: checked === true })
+                }
               />
               Power-of-two canvas dimensions
             </label>
             {(sheet || settings.format === 'zip') && !animation && (
               <div className="space-y-2">
-                <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
+                <label className="flex cursor-pointer items-center gap-2 text-xs">
+                  <Checkbox
                     checked={settings.groupByActionDirection}
-                    onChange={(e) =>
+                    onCheckedChange={(checked) =>
                       patch({
-                        groupByActionDirection: e.target.checked,
+                        groupByActionDirection: checked === true,
                         layout: 'grid',
                       })
                     }
@@ -545,31 +562,32 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
                 )}
               </div>
             )}
-            <label className="block space-y-1 text-xs">
-              Background
-              <select
-                aria-label="Export background"
-                className={selectClass}
+            <div className="space-y-1 text-xs">
+              <span>Background</span>
+              <Select
                 value={settings.background === null ? 'transparent' : 'solid'}
-                onChange={(e) =>
+                onValueChange={(value) =>
                   patch({
-                    background:
-                      e.target.value === 'transparent' ? null : '#ffffff',
+                    background: value === 'transparent' ? null : '#ffffff',
                   })
                 }
               >
-                <option value="transparent">Transparent</option>
-                <option value="solid">Solid color</option>
-              </select>
-            </label>
+                <SelectTrigger aria-label="Export background" className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="transparent">Transparent</SelectItem>
+                  <SelectItem value="solid">Solid color</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             {settings.background !== null && (
-              <label className="flex items-center gap-3 text-xs">
-                Background color
-                <input
-                  type="color"
+              <label className="flex items-center justify-between gap-3 text-xs">
+                <span>Background color</span>
+                <ColorInput
+                  aria-label="Background color"
                   value={settings.background}
                   onChange={(e) => patch({ background: e.target.value })}
-                  className="h-8 w-14 rounded border"
                 />
               </label>
             )}
@@ -655,11 +673,10 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
               )}
             </div>
             {task.pending && (
-              <progress
+              <Progress
                 aria-label="Export progress"
                 max={1}
                 value={task.progress}
-                className="w-full accent-primary"
               />
             )}
             <p role="status" className="text-xs text-muted-foreground">

@@ -12,6 +12,13 @@ import { useProjectQuery } from '@/features/projects/use-project-query';
 import { projectRepository } from '@/features/storage/storage';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/select';
 
 import { ExampleProjects } from '@/features/examples/example-projects';
 import { ProjectContextMenu } from '@/features/projects/project-context-menu';
@@ -140,18 +147,24 @@ export function ProjectsPage() {
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </div>
-              <select
-                className="project-sort"
-                aria-label="Sort projects"
+              <Select
                 value={view === 'recent' ? 'updated' : sort}
                 disabled={view === 'recent'}
-                onChange={(event) => setSort(event.target.value)}
+                onValueChange={setSort}
               >
-                <option value="updated">Last modified</option>
-                <option value="created">Newest created</option>
-                <option value="name">Name A–Z</option>
-                <option value="name-desc">Name Z–A</option>
-              </select>
+                <SelectTrigger
+                  aria-label="Sort projects"
+                  className="h-9 w-auto min-w-36"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="updated">Last modified</SelectItem>
+                  <SelectItem value="created">Newest created</SelectItem>
+                  <SelectItem value="name">Name A–Z</SelectItem>
+                  <SelectItem value="name-desc">Name Z–A</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           )}
           {view === 'recent' && projects.length > 0 && (

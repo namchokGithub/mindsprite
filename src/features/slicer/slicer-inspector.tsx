@@ -6,7 +6,10 @@ import {
 } from '@/features/workspace/workspace-context';
 import { WorkspaceMessage } from '@/features/workspace/workspace-message';
 import { Button } from '@/shared/components/ui/button';
+import { Checkbox } from '@/shared/components/ui/checkbox';
 import { Input } from '@/shared/components/ui/input';
+import { NumberInput } from '@/shared/components/ui/number-input';
+import { Progress } from '@/shared/components/ui/progress';
 import { cn } from '@/shared/lib/utils';
 import { toGridSpec, type AutoParams, type GridParams } from './slicer-draft';
 import { useRegionLabels, useSlicer, useSlicerDraft } from './slicer-store';
@@ -86,8 +89,7 @@ function NumberField({
         {label}
         {unit && <span className="sr-only"> ({unit})</span>}
       </span>
-      <Input
-        type="number"
+      <NumberInput
         inputMode="numeric"
         step={1}
         min={min}
@@ -96,10 +98,7 @@ function NumberField({
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? describedBy : undefined}
         disabled={disabled}
-        className={cn(
-          'h-8 font-mono text-foreground',
-          invalid && 'border-destructive',
-        )}
+        className={cn('h-8 text-foreground', invalid && 'border-destructive')}
         onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
       />
     </label>
@@ -177,14 +176,12 @@ function GridSettings({ size }: { size: { width: number; height: number } }) {
         {field('margin', 'Margin', 0)}
         {field('spacing', 'Spacing', 0)}
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="size-4 accent-primary"
+      <label className="flex cursor-pointer items-center gap-2 text-sm">
+        <Checkbox
           checked={grid.skipEmpty}
           disabled={disabled}
-          onChange={(event) =>
-            slicer.setGrid({ skipEmpty: event.currentTarget.checked })
+          onCheckedChange={(checked) =>
+            slicer.setGrid({ skipEmpty: checked === true })
           }
         />
         Skip empty frames
@@ -228,13 +225,12 @@ function AutoSettings() {
       <p className="text-xs leading-5 text-muted-foreground">
         Finds sprites separated by transparent pixels.
       </p>
-      <label className="flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
+      <label className="flex cursor-pointer items-center gap-2 text-xs">
+        <Checkbox
           checked={auto.solidBackground ?? false}
           disabled={busy}
-          onChange={(event) =>
-            slicer.setAuto({ solidBackground: event.target.checked })
+          onCheckedChange={(checked) =>
+            slicer.setAuto({ solidBackground: checked === true })
           }
         />
         Detect solid corner background
@@ -295,8 +291,8 @@ function AutoSettings() {
       {task.kind === 'detecting' ? (
         <div className="grid gap-2">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <progress
-              className="h-2 min-w-0 flex-1 accent-primary"
+            <Progress
+              className="min-w-0 flex-1"
               value={task.progress}
               max={1}
               aria-label="Detection progress"
@@ -372,14 +368,16 @@ function BatchSettings() {
       </p>
       <div className="grid max-h-40 gap-2 overflow-auto">
         {assets.map((asset) => (
-          <label key={asset.id} className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
+          <label
+            key={asset.id}
+            className="flex cursor-pointer items-center gap-2 text-xs"
+          >
+            <Checkbox
               disabled={busy}
               checked={targets.includes(asset.id)}
-              onChange={(e) =>
+              onCheckedChange={(checked) =>
                 setIds(
-                  e.target.checked
+                  checked === true
                     ? [...ids, asset.id]
                     : ids.filter((id) => id !== asset.id),
                 )

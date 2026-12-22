@@ -36,7 +36,7 @@ import {
   useWorkspace,
   useWorkspaceSession,
 } from '@/features/workspace/workspace-context';
-import { Input } from '@/shared/components/ui/input';
+import { NumberInput } from '@/shared/components/ui/number-input';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/lib/utils';
 import { useFrameEditor, withDraft } from './draft';
@@ -340,12 +340,12 @@ export function FrameStripList({
         <div className="flex flex-wrap items-center gap-2 px-3 text-xs">
           <label className="flex items-center gap-2">
             Frame number
-            <Input
+            <NumberInput
               aria-label="Frame number"
-              type="number"
               min={1}
               max={frames.length}
-              className="h-7 w-20"
+              className="h-7 w-28"
+              inputClassName="text-xs"
               value={target}
               onChange={(event) => setTarget(event.target.value)}
             />

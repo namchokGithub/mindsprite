@@ -10,9 +10,19 @@ import { snapshotProject } from '@/infrastructure/repositories/project-portabili
 import { createPixelJobs } from '@/infrastructure/workers/pixel-jobs';
 import { prepareAssetImage } from '@/infrastructure/browser/asset-images';
 import { Button } from '@/shared/components/ui/button';
-import { Input } from '@/shared/components/ui/input';
+import { Checkbox } from '@/shared/components/ui/checkbox';
+import { ColorInput } from '@/shared/components/ui/color-input';
+import { NumberInput } from '@/shared/components/ui/number-input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/select';
+import { ImagePlus } from 'lucide-react';
 
-const field = 'ui-select h-9 pl-3';
+const UNASSIGNED = '__none__';
 const directions = ['up', 'down', 'left', 'right'] as const;
 const actions = ['idle', 'walk', 'run'] as const;
 type Action = (typeof actions)[number];
@@ -355,8 +365,7 @@ function Playground({ snapshot }: { snapshot: ProjectSnapshot }) {
         <aside className="space-y-4 rounded-md border p-4">
           <label className="block space-y-2 text-sm">
             <span>Movement speed (px/s)</span>
-            <Input
-              type="number"
+            <NumberInput
               min={1}
               max={1000}
               value={speed}
@@ -369,8 +378,7 @@ function Playground({ snapshot }: { snapshot: ProjectSnapshot }) {
           </label>
           <label className="block space-y-2 text-sm">
             <span>Sprite scale</span>
-            <Input
-              type="number"
+            <NumberInput
               min={0.25}
               max={16}
               step={0.25}
@@ -382,61 +390,68 @@ function Playground({ snapshot }: { snapshot: ProjectSnapshot }) {
               }
             />
           </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox
               checked={running}
-              onChange={(e) => setRunning(e.target.checked)}
+              onCheckedChange={(checked) => setRunning(checked === true)}
             />
             Run while moving (2× speed)
           </label>
-          <label className="block space-y-2 text-sm">
+          <label className="flex items-center justify-between gap-3 text-sm">
             <span>Background color</span>
-            <input
+            <ColorInput
               aria-label="Background color"
-              type="color"
               value={background}
               onChange={(e) => setBackground(e.target.value)}
-              className="h-9 w-full"
             />
           </label>
           <label className="block space-y-2 text-sm">
             <span>Background image</span>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="block w-full rounded-md border border-input bg-surface/60 p-1.5 text-xs text-muted-foreground"
-              onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
-                e.currentTarget.value = '';
-                if (!file) return;
-                backgroundController.current?.abort();
-                const controller = new AbortController();
-                backgroundController.current = controller;
-                setBackgroundError('');
-                void prepareAssetImage(file, controller.signal)
-                  .then((image) => {
-                    if (!controller.signal.aborted) {
-                      const url = URL.createObjectURL(image.blob);
-                      if (backgroundUrl.current)
-                        URL.revokeObjectURL(backgroundUrl.current);
-                      backgroundUrl.current = url;
-                      setBackgroundImage({
-                        url,
-                        name: file.name,
-                      });
-                    }
-                  })
-                  .catch((error: unknown) => {
-                    if (!controller.signal.aborted)
-                      setBackgroundError(
-                        error instanceof Error
-                          ? error.message
-                          : 'Could not load background.',
-                      );
-                  });
-              }}
-            />
+            <span className="flex cursor-pointer items-center gap-2 rounded-md border border-input bg-surface px-3 py-2 text-xs text-foreground transition-colors hover:bg-accent">
+              <ImagePlus
+                size={14}
+                className="shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="truncate">
+                {backgroundImage ? backgroundImage.name : 'Choose image…'}
+              </span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = '';
+                  if (!file) return;
+                  backgroundController.current?.abort();
+                  const controller = new AbortController();
+                  backgroundController.current = controller;
+                  setBackgroundError('');
+                  void prepareAssetImage(file, controller.signal)
+                    .then((image) => {
+                      if (!controller.signal.aborted) {
+                        const url = URL.createObjectURL(image.blob);
+                        if (backgroundUrl.current)
+                          URL.revokeObjectURL(backgroundUrl.current);
+                        backgroundUrl.current = url;
+                        setBackgroundImage({
+                          url,
+                          name: file.name,
+                        });
+                      }
+                    })
+                    .catch((error: unknown) => {
+                      if (!controller.signal.aborted)
+                        setBackgroundError(
+                          error instanceof Error
+                            ? error.message
+                            : 'Could not load background.',
+                        );
+                    });
+                }}
+              />
+            </span>
           </label>
           {backgroundImage && (
             <Button
@@ -472,32 +487,41 @@ function Playground({ snapshot }: { snapshot: ProjectSnapshot }) {
               <legend className="px-1 text-sm font-medium">
                 {action[0]!.toUpperCase() + action.slice(1)}
               </legend>
-              {directions.map((direction) => (
-                <label key={direction} className="block space-y-1 text-xs">
-                  <span>
-                    {direction[0]!.toUpperCase() + direction.slice(1)}
-                  </span>
-                  <select
-                    className={field}
-                    value={mappings[`${action}:${direction}`] ?? ''}
-                    onChange={(e) =>
-                      setMappings((current) => ({
-                        ...current,
-                        [`${action}:${direction}`]: e.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">Not assigned</option>
-                    {snapshot.animations
-                      .filter((a) => a.frameIds.length)
-                      .map((animation) => (
-                        <option key={animation.id} value={animation.id}>
-                          {animation.name} / {animation.direction}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              ))}
+              {directions.map((direction) => {
+                const label = direction[0]!.toUpperCase() + direction.slice(1);
+                return (
+                  <div key={direction} className="space-y-1 text-xs">
+                    <span>{label}</span>
+                    <Select
+                      value={mappings[`${action}:${direction}`] || UNASSIGNED}
+                      onValueChange={(value) =>
+                        setMappings((current) => ({
+                          ...current,
+                          [`${action}:${direction}`]:
+                            value === UNASSIGNED ? '' : value,
+                        }))
+                      }
+                    >
+                      <SelectTrigger
+                        aria-label={`${action} ${direction}`}
+                        className="h-9"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={UNASSIGNED}>Not assigned</SelectItem>
+                        {snapshot.animations
+                          .filter((a) => a.frameIds.length)
+                          .map((animation) => (
+                            <SelectItem key={animation.id} value={animation.id}>
+                              {animation.name} / {animation.direction}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                );
+              })}
             </fieldset>
           ))}
         </div>

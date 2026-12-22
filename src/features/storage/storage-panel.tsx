@@ -1,6 +1,16 @@
 import { ProjectStorage } from './project-storage';
 import { useState } from 'react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/shared/components/ui/alert-dialog';
 import { Button } from '@/shared/components/ui/button';
+import { Progress } from '@/shared/components/ui/progress';
 import { requestStoragePersistence } from '@/infrastructure/browser/storage-manager';
 import { projectRepository } from './storage';
 import { formatStorageBytes, useStorage } from './use-storage';
@@ -11,12 +21,6 @@ export function StoragePanel() {
   const [message, setMessage] = useState('');
 
   const clearData = async () => {
-    if (
-      !window.confirm(
-        'Permanently delete all local projects, source images, and recovery drafts? This cannot be undone. Your theme preference will be kept.',
-      )
-    )
-      return;
     setBusy(true);
     setMessage('');
     try {
@@ -70,10 +74,9 @@ export function StoragePanel() {
             {state.usage.projectCount}{' '}
             {state.usage.projectCount === 1 ? 'project' : 'projects'}
           </p>
-          <meter
-            className="mt-3 h-3 w-full accent-primary"
+          <Progress
+            className="mt-3 h-2.5"
             aria-label="Application storage used"
-            min={0}
             max={state.usage.limitBytes}
             value={state.usage.bytes}
           />
@@ -113,15 +116,43 @@ export function StoragePanel() {
               Permanently remove all projects, source images, and recovery
               drafts from this browser. Your appearance preference is kept.
             </p>
-            <Button
-              variant="outline"
-              disabled={busy || state.usage.projectCount === 0}
-              onClick={() => {
-                void clearData();
-              }}
-            >
-              Clear all project data
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  disabled={busy || state.usage.projectCount === 0}
+                >
+                  Clear all project data
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogTitle>Clear all project data?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Permanently delete all local projects, source images, and
+                  recovery drafts? This cannot be undone. Your theme preference
+                  will be kept.
+                </AlertDialogDescription>
+                <div className="mt-5 flex justify-end gap-2">
+                  <AlertDialogCancel asChild>
+                    <Button variant="ghost" size="sm">
+                      Cancel
+                    </Button>
+                  </AlertDialogCancel>
+                  <AlertDialogAction asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-destructive/60 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => {
+                        void clearData();
+                      }}
+                    >
+                      Delete all data
+                    </Button>
+                  </AlertDialogAction>
+                </div>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </section>
       )}

@@ -19,8 +19,9 @@ test('keeps preferences, creates an example and exports through cached lazy rout
     .focus();
   await page.keyboard.press('9');
   await page
-    .getByLabel('Default export format', { exact: true })
-    .selectOption('png');
+    .getByRole('combobox', { name: 'Default export format', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'PNG frame', exact: true }).click();
   await page.getByLabel('Scale', { exact: true }).fill('2');
   await page.reload();
   await expect(
@@ -46,7 +47,9 @@ test('keeps preferences, creates an example and exports through cached lazy rout
   ).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Control+Shift+e');
   await expect(page).toHaveURL(/\/export$/);
-  await expect(page.getByLabel('Export format')).toHaveValue('png');
+  await expect(
+    page.getByRole('combobox', { name: 'Export format', exact: true }),
+  ).toHaveText('Individual PNG (first frame)');
   await expect(page.getByLabel('Scale', { exact: true })).toHaveValue('2');
   await page
     .getByRole('button', { name: 'Generate export', exact: true })

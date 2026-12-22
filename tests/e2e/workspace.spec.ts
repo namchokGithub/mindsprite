@@ -41,7 +41,8 @@ test('workspace preserves source PNG pixels independently of viewport and restor
     .getByRole('button', { name: 'Select image sprite.png', exact: true })
     .click();
   await expect(page.getByText('Image ready', { exact: true })).toBeAttached();
-  await page.getByRole('combobox', { name: 'Canvas zoom' }).selectOption('200');
+  await page.getByRole('combobox', { name: 'Canvas zoom' }).click();
+  await page.getByRole('option', { name: '200%', exact: true }).click();
   await page.getByRole('button', { name: 'Pan tool', exact: true }).click();
   const canvas = page.getByRole('region', {
     name: 'Sprite canvas',

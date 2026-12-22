@@ -4,6 +4,7 @@ import { Upload } from 'lucide-react';
 import type { ProjectSnapshot } from '@/core/archive/project-archive';
 import { storageDatabase } from '@/features/storage/storage';
 import { Button } from '@/shared/components/ui/button';
+import { Progress } from '@/shared/components/ui/progress';
 import { useExportTask } from './use-export-task';
 
 export function RestoreProject() {
@@ -57,11 +58,11 @@ export function RestoreProject() {
       </Button>
       {task.pending && (
         <div className="flex items-center gap-2">
-          <progress
+          <Progress
             aria-label="Restore progress"
             max={1}
             value={task.progress}
-            className="w-28 accent-primary"
+            className="w-28"
           />
           <Button size="sm" variant="ghost" onClick={task.cancel}>
             Cancel restore
