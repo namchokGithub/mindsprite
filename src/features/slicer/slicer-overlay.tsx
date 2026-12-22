@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type Konva from 'konva';
 import { Layer, Rect as KonvaRect, Shape, Transformer } from 'react-konva';
 import type { Rect } from '@/core/models/frame';
 import {
   clampMove,
   clampResize,
-  overlappingRegions,
   rectFromPoints,
   regionAt,
+  regionsAt,
   type Point,
 } from '@/core/sprite/regions';
 import { isShortcutBlocked } from '@/features/workspace/keyboard';
@@ -19,7 +19,13 @@ import { useRegionLabels, useSlicer, useSlicerDraft } from './slicer-store';
 
 type Gesture =
   | { kind: 'draw'; origin: Point }
-  | { kind: 'move'; index: number; grab: Point; start: Rect };
+  | {
+      kind: 'move';
+      index: number;
+      grab: Point;
+      start: Rect;
+      cycleTo: number | null;
+    };
 
 /** A region while it is being drawn (`index` null) or moved. */
 type Live = { index: number | null; rect: Rect | null };
@@ -51,7 +57,6 @@ export function SlicerOverlay() {
   const asset = assets.find((candidate) => candidate.id === selectedId);
   const [colors] = useState(tokenColors);
   const [live, setLive] = useState<Live | null>(null);
-  const overlaps = useMemo(() => overlappingRegions(regions), [regions]);
   const layer = useRef<Konva.Layer>(null);
   const selectedNode = useRef<Konva.Rect>(null);
   const transformer = useRef<Konva.Transformer>(null);
@@ -123,30 +128,55 @@ export function SlicerOverlay() {
     if (event.evt.button !== 0 || locked || !stage || stage.draggable()) return;
     const start = pointer();
     if (!start) return;
-    const index = regionAt(regions, start);
-    const gesture: Gesture =
-      index >= 0
-        ? { kind: 'move', index, grab: start, start: regions[index]! }
-        : { kind: 'draw', origin: start };
-    slicer.select(index >= 0 ? index : null);
+    const hits = event.evt.shiftKey ? [] : regionsAt(regions, start);
+    const selectedPos = selected !== null ? hits.indexOf(selected) : -1;
+    let gesture: Gesture;
+    if (hits.length === 0) {
+      gesture = { kind: 'draw', origin: start };
+      slicer.select(null);
+    } else if (selectedPos >= 0 && selected !== null) {
+      gesture = {
+        kind: 'move',
+        index: selected,
+        grab: start,
+        start: regions[selected]!,
+        cycleTo:
+          hits.length > 1 ? hits[(selectedPos + 1) % hits.length]! : null,
+      };
+    } else {
+      const index = hits[0]!;
+      gesture = {
+        kind: 'move',
+        index,
+        grab: start,
+        start: regions[index]!,
+        cycleTo: null,
+      };
+      slicer.select(index);
+    }
     let current: Live | null = null;
+    let moved = false;
     const onMove = (moveEvent: PointerEvent) => {
       const point = pointer(moveEvent);
       if (!point) return;
-      current =
-        gesture.kind === 'draw'
-          ? { index: null, rect: rectFromPoints(gesture.origin, point, bounds) }
-          : {
-              index: gesture.index,
-              rect: clampMove(
-                {
-                  ...gesture.start,
-                  x: gesture.start.x + point.x - gesture.grab.x,
-                  y: gesture.start.y + point.y - gesture.grab.y,
-                },
-                bounds,
-              ),
-            };
+      if (gesture.kind === 'draw') {
+        current = {
+          index: null,
+          rect: rectFromPoints(gesture.origin, point, bounds),
+        };
+      } else {
+        const nextRect = clampMove(
+          {
+            ...gesture.start,
+            x: gesture.start.x + point.x - gesture.grab.x,
+            y: gesture.start.y + point.y - gesture.grab.y,
+          },
+          bounds,
+        );
+        if (nextRect.x !== gesture.start.x || nextRect.y !== gesture.start.y)
+          moved = true;
+        current = { index: gesture.index, rect: nextRect };
+      }
       setLive(current);
     };
     const stop = () => {
@@ -159,10 +189,17 @@ export function SlicerOverlay() {
     const onUp = () => {
       stop();
       const rect = current?.rect;
-      if (!rect) return;
-      if (gesture.kind === 'draw') slicer.add(rect);
-      else if (rect.x !== gesture.start.x || rect.y !== gesture.start.y)
+      if (gesture.kind === 'draw') {
+        if (rect) slicer.add(rect);
+      } else if (
+        moved &&
+        rect &&
+        (rect.x !== gesture.start.x || rect.y !== gesture.start.y)
+      ) {
         slicer.change(gesture.index, rect);
+      } else if (!moved && gesture.cycleTo !== null) {
+        slicer.select(gesture.cycleTo);
+      }
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -201,7 +238,9 @@ export function SlicerOverlay() {
           if (!stage || stage.draggable()) return;
           const point = pointer();
           stage.container().style.cursor =
-            point && regionAt(regions, point) >= 0 ? 'move' : 'crosshair';
+            !event.evt.shiftKey && point && regionAt(regions, point) >= 0
+              ? 'move'
+              : 'crosshair';
         }}
         onPointerLeave={(event) => {
           const stage = event.target.getStage();
@@ -219,10 +258,7 @@ export function SlicerOverlay() {
           regions.forEach((_, index) => {
             const rect = rectAt(index);
             if (!rect || index === selected) return;
-            context.setAttr(
-              'strokeStyle',
-              overlaps.has(index) ? colors.invalid : colors.border,
-            );
+            context.setAttr('strokeStyle', colors.border);
             context.strokeRect(
               rect.x + half,
               rect.y + half,
@@ -230,6 +266,18 @@ export function SlicerOverlay() {
               rect.height,
             );
           });
+          if (selectedRect) {
+            context.save();
+            context.setAttr('globalAlpha', 0.12);
+            context.setAttr('fillStyle', colors.selection);
+            context.fillRect(
+              selectedRect.x,
+              selectedRect.y,
+              selectedRect.width,
+              selectedRect.height,
+            );
+            context.restore();
+          }
           if (live?.index === null && live.rect) {
             context.setAttr('strokeStyle', colors.selection);
             context.setLineDash([4 * line, 3 * line]);
@@ -252,7 +300,7 @@ export function SlicerOverlay() {
             const width = context.measureText(text).width + 4 * line;
             context.setAttr(
               'fillStyle',
-              overlaps.has(index) ? colors.invalid : colors.border,
+              index === selected ? colors.selection : colors.border,
             );
             context.fillRect(rect.x, rect.y, width, font + 3 * line);
             context.setAttr('fillStyle', colors.label);
@@ -265,11 +313,7 @@ export function SlicerOverlay() {
           ref={selectedNode}
           name="slicer-selected-region"
           {...selectedRect}
-          stroke={
-            selected !== null && overlaps.has(selected)
-              ? colors.invalid
-              : colors.selection
-          }
+          stroke={colors.selection}
           strokeWidth={2}
           strokeScaleEnabled={false}
           listening={false}

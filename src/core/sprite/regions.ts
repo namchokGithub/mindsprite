@@ -65,8 +65,9 @@ export function clampResize(rect: Rect, bounds: Bounds): Rect {
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
-/** Index of the topmost (last) rect containing `point`, or -1. */
-export function regionAt(rects: readonly Rect[], point: Point): number {
+/** Indexes of all rects containing `point`, from topmost (last) to bottommost. */
+export function regionsAt(rects: readonly Rect[], point: Point): number[] {
+  const hits: number[] = [];
   for (let i = rects.length - 1; i >= 0; i--) {
     const rect = rects[i]!;
     if (
@@ -75,9 +76,14 @@ export function regionAt(rects: readonly Rect[], point: Point): number {
       point.y >= rect.y &&
       point.y < rect.y + rect.height
     )
-      return i;
+      hits.push(i);
   }
-  return -1;
+  return hits;
+}
+
+/** Index of the topmost (last) rect containing `point`, or -1. */
+export function regionAt(rects: readonly Rect[], point: Point): number {
+  return regionsAt(rects, point)[0] ?? -1;
 }
 
 /**

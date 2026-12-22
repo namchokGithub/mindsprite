@@ -412,9 +412,11 @@ function ManualHelp() {
   return (
     <Section title="Manual">
       <p className="text-xs leading-6 text-muted-foreground">
-        Drag on the canvas to draw a region. Drag a region to move it, or use
-        its handles to resize. With the canvas focused, Delete removes the
-        selected region and Esc clears the selection.
+        Drag on the canvas to draw a region, or hold Shift and drag to draw over
+        existing regions. Click again on overlapping regions to cycle selection.
+        Drag a selected region to move it, or use its handles to resize. With
+        the canvas focused, Delete removes the selected region and Esc clears
+        the selection.
       </p>
     </Section>
   );
