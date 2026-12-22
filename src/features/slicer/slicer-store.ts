@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { RgbaBuffer } from '@/core/image/rgba-buffer';
@@ -198,18 +199,22 @@ function createSlicer({ assets, session, pixels, commands }: Workspace) {
         ),
       );
       decoded = null;
-      if (token === generation)
+      if (token === generation) {
         dispatch({
           type: 'applied',
           count: frames.length,
           assetName: asset.name,
         });
+        toast.success(
+          `Created ${frames.length} ${frames.length === 1 ? 'frame' : 'frames'} from ${asset.name}.`,
+        );
+      }
     } catch (error) {
-      if (token === generation)
-        dispatch({
-          type: 'fail',
-          text: `Frames were not created. ${errorText(error, 'Try again.')}`,
-        });
+      if (token === generation) {
+        const text = `Frames were not created. ${errorText(error, 'Try again.')}`;
+        dispatch({ type: 'fail', text });
+        toast.error(text);
+      }
     }
   }
 
@@ -308,18 +313,22 @@ function createSlicer({ assets, session, pixels, commands }: Workspace) {
         if (token !== generation) return;
         dispatch({ type: 'task', task: { kind: 'applying' } });
         await commands.create(inputs, 'Batch slice images');
-        if (token === generation)
+        if (token === generation) {
           dispatch({
             type: 'applied',
             count: inputs.length,
             assetName: `${ids.length} images`,
           });
+          toast.success(
+            `Created ${inputs.length} ${inputs.length === 1 ? 'frame' : 'frames'} from ${ids.length} images.`,
+          );
+        }
       } catch (error) {
-        if (token === generation)
-          dispatch({
-            type: 'fail',
-            text: errorText(error, 'Batch slicing failed.'),
-          });
+        if (token === generation) {
+          const text = errorText(error, 'Batch slicing failed.');
+          dispatch({ type: 'fail', text });
+          toast.error(text);
+        }
       } finally {
         decoded = null;
       }

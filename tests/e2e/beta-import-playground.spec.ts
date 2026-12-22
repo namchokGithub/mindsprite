@@ -85,7 +85,9 @@ test('GIF import preserves timed frames and clipboard images work with focused p
     name: /Playground movement/,
   });
   await expect(preview).toBeVisible();
-  await expect(page.getByRole('status')).toContainText('Idle · down · idle');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Idle · down · idle' }),
+  ).toBeVisible();
   const pivotX = () =>
     preview.evaluate((element) => {
       if (!(element instanceof HTMLCanvasElement))
@@ -109,13 +111,19 @@ test('GIF import preserves timed frames and clipboard images work with focused p
   await expect.poll(pivotX).toBeGreaterThan(395);
   await preview.focus();
   await page.keyboard.down('d');
-  await expect(page.getByRole('status')).toContainText('Walk · right');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Walk · right' }),
+  ).toBeVisible();
   await expect.poll(pivotX).toBeGreaterThan(420);
   await page.keyboard.down('Shift');
-  await expect(page.getByRole('status')).toContainText('Run · right');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Run · right' }),
+  ).toBeVisible();
   await page.keyboard.up('d');
   await page.keyboard.up('Shift');
-  await expect(page.getByRole('status')).toContainText('Idle · right');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Idle · right' }),
+  ).toBeVisible();
   await page.getByRole('spinbutton', { name: 'Movement speed (px/s)' }).focus();
   const before = await pivotX();
   await page.keyboard.press('a');

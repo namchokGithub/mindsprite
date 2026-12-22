@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Lock, Pipette, Unlock } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   editedSize,
   validateFrameEdit,
@@ -70,11 +71,13 @@ export function EditInspector({
     setMessage(`${label}…`);
     try {
       await work();
-      setMessage(`${label} done.`);
+      const text = `${label} done.`;
+      setMessage(text);
+      toast.success(text);
     } catch (error) {
-      setMessage(
-        `${label} failed: ${error instanceof Error ? error.message : 'Try again.'}`,
-      );
+      const text = `${label} failed: ${error instanceof Error ? error.message : 'Try again.'}`;
+      setMessage(text);
+      toast.error(text);
     } finally {
       setBusy(false);
     }

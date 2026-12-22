@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { DEFAULT_EXPORT_SETTINGS } from '@/core/export/export-settings';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
@@ -31,6 +32,8 @@ export function PreferencesPanel() {
     saved,
   } = usePreferencesStore();
   const [message, setMessage] = useState('');
+  const exportDefaultsAtDefault =
+    JSON.stringify(exportDefaults) === JSON.stringify(DEFAULT_EXPORT_SETTINGS);
   return (
     <>
       <section
@@ -96,9 +99,11 @@ export function PreferencesPanel() {
           </label>
           <Button
             variant="outline"
+            disabled={exportDefaultsAtDefault}
             onClick={() => {
               setExportDefaults({ ...DEFAULT_EXPORT_SETTINGS });
               setMessage('Export defaults reset.');
+              toast.success('Export defaults reset.');
             }}
           >
             Reset export defaults
@@ -142,12 +147,14 @@ export function PreferencesPanel() {
                       `${event.ctrlKey || event.metaKey ? 'Mod+' : ''}${event.shiftKey ? 'Shift+' : ''}${event.key.toLowerCase()}`,
                     );
                     setMessage('Shortcut saved.');
+                    toast.success('Shortcut saved.');
                   } catch (error) {
-                    setMessage(
+                    const text =
                       error instanceof Error
                         ? error.message
-                        : 'Could not save shortcut.',
-                    );
+                        : 'Could not save shortcut.';
+                    setMessage(text);
+                    toast.error(text);
                   }
                 }}
               />
@@ -160,6 +167,7 @@ export function PreferencesPanel() {
           onClick={() => {
             resetShortcuts();
             setMessage('Shortcuts reset.');
+            toast.success('Shortcuts reset.');
           }}
         >
           Reset shortcuts

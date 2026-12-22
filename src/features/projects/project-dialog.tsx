@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Dialog } from 'radix-ui';
+import { toast } from 'sonner';
 import type { Project } from '@/core/models/project';
 import { projectRepository } from '@/features/storage/storage';
 import { Button } from '@/shared/components/ui/button';
@@ -42,6 +43,8 @@ export function ProjectDialog({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
+    if (action.type === 'rename' && name.trim() === action.project.name.trim())
+      return;
     if (action.type !== 'delete' && !name.trim()) {
       setError('Enter a project name.');
       input.current?.focus();
@@ -53,6 +56,7 @@ export function ProjectDialog({
       switch (action.type) {
         case 'create':
           onComplete(await projectRepository.createProject(name));
+          toast.success('Project created.');
           break;
         case 'rename':
           onComplete(
@@ -62,17 +66,20 @@ export function ProjectDialog({
               action.project.revision,
             ),
           );
+          toast.success('Project renamed.');
           break;
         case 'duplicate':
           onComplete(
             await projectRepository.duplicateProject(action.project.id, name),
           );
+          toast.success('Project duplicated.');
           break;
         case 'delete':
           await projectRepository.clearProjectData(
             action.project.id,
             action.project.revision,
           );
+          toast.success('Project deleted.');
           onComplete();
           break;
       }
@@ -167,7 +174,11 @@ export function ProjectDialog({
               </Button>
               <Button
                 type="submit"
-                disabled={busy}
+                disabled={
+                  busy ||
+                  (action.type === 'rename' &&
+                    name.trim() === action.project.name.trim())
+                }
                 className={
                   action.type === 'delete'
                     ? 'bg-foreground text-background hover:bg-foreground/80'

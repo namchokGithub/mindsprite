@@ -187,10 +187,13 @@
 
 @layer components {
   .app-shell {
-    min-height: 100dvh;
+    height: 100dvh;
+    overflow: hidden;
     display: grid;
     grid-template:
-      var(--header-height) 1fr var(--status-height) / var(--sidebar-width)
+      var(--header-height) minmax(0, 1fr) var(--status-height) / var(
+        --sidebar-width
+      )
       minmax(0, 1fr);
   }
   .app-header {
@@ -223,7 +226,10 @@
     @apply text-muted-foreground;
   }
   .app-main {
+    min-height: 0;
     min-width: 0;
+    overflow-x: hidden;
+    overflow-y: scroll;
     outline: none;
   }
   .app-footer {
@@ -363,10 +369,16 @@
 
 @media (max-width: 767px) {
   .app-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
     grid-template: var(--header-height) auto 1fr var(--status-height) / minmax(
         0,
         1fr
       );
+  }
+  .app-main {
+    overflow: visible;
   }
   .app-sidebar {
     border-right: 0;
@@ -514,37 +526,46 @@
     overflow-x: hidden;
     overflow-y: scroll;
   }
+  .app-main,
   .workspace-panel,
   .subtle-scroll {
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;
   }
+  .app-main:hover,
+  .app-main:focus-within,
   .workspace-panel:hover,
   .workspace-panel:focus-within,
   .subtle-scroll:hover,
   .subtle-scroll:focus-within {
     scrollbar-color: var(--border) transparent;
   }
+  .app-main::-webkit-scrollbar,
   .workspace-panel::-webkit-scrollbar,
   .subtle-scroll::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
+  .app-main::-webkit-scrollbar-track,
   .workspace-panel::-webkit-scrollbar-track,
   .subtle-scroll::-webkit-scrollbar-track {
     background: transparent;
   }
+  .app-main::-webkit-scrollbar-thumb,
   .workspace-panel::-webkit-scrollbar-thumb,
   .subtle-scroll::-webkit-scrollbar-thumb {
     border-radius: 9999px;
     background-color: transparent;
   }
+  .app-main:hover::-webkit-scrollbar-thumb,
+  .app-main:focus-within::-webkit-scrollbar-thumb,
   .workspace-panel:hover::-webkit-scrollbar-thumb,
   .workspace-panel:focus-within::-webkit-scrollbar-thumb,
   .subtle-scroll:hover::-webkit-scrollbar-thumb,
   .subtle-scroll:focus-within::-webkit-scrollbar-thumb {
     background-color: var(--border);
   }
+  .app-main::-webkit-scrollbar-thumb:hover,
   .workspace-panel::-webkit-scrollbar-thumb:hover,
   .subtle-scroll::-webkit-scrollbar-thumb:hover {
     background-color: var(--muted-foreground);

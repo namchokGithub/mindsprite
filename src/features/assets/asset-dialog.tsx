@@ -1,5 +1,6 @@
 import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
 import { Dialog } from 'radix-ui';
+import { toast } from 'sonner';
 import type { AssetMetadata } from '@/core/models/project';
 import { useProjectQuery } from '@/features/projects/use-project-query';
 import { frameRepository, projectRepository } from '@/features/storage/storage';
@@ -70,6 +71,7 @@ export function AssetDialog({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || type === 'preview') return;
+    if (type === 'rename' && name.trim() === asset.name.trim()) return;
     if (type !== 'delete' && !name.trim()) {
       setError('Enter an image name.');
       return;
@@ -96,13 +98,13 @@ export function AssetDialog({
           asset.id,
           asset.name,
         );
-      onComplete(
-        {
-          rename: 'Image renamed.',
-          duplicate: 'Image duplicated.',
-          delete: 'Image deleted.',
-        }[type],
-      );
+      const message = {
+        rename: 'Image renamed.',
+        duplicate: 'Image duplicated.',
+        delete: 'Image deleted.',
+      }[type];
+      toast.success(message);
+      onComplete(message);
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -215,7 +217,13 @@ export function AssetDialog({
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={busy}>
+                <Button
+                  type="submit"
+                  disabled={
+                    busy ||
+                    (type === 'rename' && name.trim() === asset.name.trim())
+                  }
+                >
                   {busy
                     ? 'Saving…'
                     : {
