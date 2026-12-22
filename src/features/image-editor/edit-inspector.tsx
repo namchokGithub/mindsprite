@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Lock, Pipette, Unlock } from 'lucide-react';
 import {
   editedSize,
@@ -6,8 +6,11 @@ import {
   type FrameEditIssue,
 } from '@/core/image/frame-edit';
 import type { Frame, FrameEdit } from '@/core/models/frame';
+import type { AlignAnchor } from '@/core/sprite/alignment';
+import { offsetPlacement, planAlignment } from '@/core/sprite/alignment-plan';
 import { measureFrames } from '@/features/frame-editor/measure';
 import {
+  useFrames,
   usePixelJobs,
   useFrameCommands,
 } from '@/features/workspace/workspace-context';
@@ -52,6 +55,7 @@ export function EditInspector({
   /** Selected frames in strip order with their strip numbers. */
   selected: { frame: Frame; index: number }[];
 }) {
+  const { frames } = useFrames();
   const commands = useFrameCommands();
   const pixels = usePixelJobs();
   const controller = useRef<AbortController | null>(null);
@@ -150,6 +154,13 @@ export function EditInspector({
           {size.width} × {size.height} px · {frame.edits.length}{' '}
           {frame.edits.length === 1 ? 'edit' : 'edits'}
         </p>
+        {frame.placement && (
+          <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+            Canvas {frame.placement.canvasWidth} ×{' '}
+            {frame.placement.canvasHeight} px · offset {frame.placement.offsetX}
+            , {frame.placement.offsetY}
+          </p>
+        )}
       </div>
 
       <div role="group" aria-label="Edit tool" className="flex flex-wrap gap-1">
@@ -157,71 +168,98 @@ export function EditInspector({
           <Button
             key={kind}
             size="sm"
-            variant={state.kind === kind ? 'outline' : 'ghost'}
-            aria-pressed={state.kind === kind}
+            variant={
+              !state.canvasMode && state.kind === kind ? 'outline' : 'ghost'
+            }
+            aria-pressed={!state.canvasMode && state.kind === kind}
             onClick={() => dispatch({ type: 'choose', kind })}
           >
             {label}
           </Button>
         ))}
-      </div>
-
-      <EditControls edit={edit} issues={issues} />
-      <div className="grid gap-2">
         <Button
           size="sm"
-          variant="outline"
-          disabled={busy || !ready}
-          onClick={() => void trim([frame])}
+          variant={state.canvasMode ? 'outline' : 'ghost'}
+          aria-pressed={state.canvasMode}
+          onClick={() => dispatch({ type: 'canvas-mode', active: true })}
         >
-          Trim transparent pixels
+          Canvas size
         </Button>
-        {selected.length > 1 && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || !ready}
-            onClick={() => void trim(selected.map((item) => item.frame))}
-          >
-            Trim {selected.length} selected frames
-          </Button>
-        )}
-        <p className="text-xs text-muted-foreground">
-          Trim keeps fully transparent frames unchanged.
-        </p>
       </div>
 
-      <p className="min-h-5 text-xs text-muted-foreground" aria-live="polite">
-        {state.preview.status === 'rendering'
-          ? `Rendering preview… ${Math.round(state.preview.progress * 100)}%`
-          : state.preview.status === 'failed'
-            ? `Preview failed: ${state.preview.message}`
-            : identity
-              ? 'No change to apply yet.'
-              : ''}
-      </p>
+      {state.canvasMode ? (
+        <CanvasSizePanel
+          frame={frame}
+          index={index}
+          size={size}
+          frames={frames}
+          selected={selected}
+          busy={busy}
+          run={run}
+        />
+      ) : (
+        <>
+          <EditControls edit={edit} issues={issues} />
+          <div className="grid gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || !ready}
+              onClick={() => void trim([frame])}
+            >
+              Trim transparent pixels
+            </Button>
+            {selected.length > 1 && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !ready}
+                onClick={() => void trim(selected.map((item) => item.frame))}
+              >
+                Trim {selected.length} selected frames
+              </Button>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Trim keeps fully transparent frames unchanged.
+            </p>
+          </div>
 
-      <div className="grid gap-2">
-        <Button disabled={!canApply} onClick={() => void append([frame])}>
-          Apply to frame {index + 1}
-        </Button>
-        {selected.length > 1 && (
-          <Button
-            variant="outline"
-            disabled={!canApplyAll}
-            onClick={() => void append(changed.map((item) => item.frame))}
+          <p
+            className="min-h-5 text-xs text-muted-foreground"
+            aria-live="polite"
           >
-            Apply to {selected.length} selected frames
-          </Button>
-        )}
-        {selected.length > 1 && blocked.length > 0 && (
-          <p className="text-xs text-destructive">
-            Does not fit frame
-            {blocked.length > 1 ? 's' : ''}{' '}
-            {blocked.map((item) => item.index + 1).join(', ')}.
+            {state.preview.status === 'rendering'
+              ? `Rendering preview… ${Math.round(state.preview.progress * 100)}%`
+              : state.preview.status === 'failed'
+                ? `Preview failed: ${state.preview.message}`
+                : identity
+                  ? 'No change to apply yet.'
+                  : ''}
           </p>
-        )}
-      </div>
+
+          <div className="grid gap-2">
+            <Button disabled={!canApply} onClick={() => void append([frame])}>
+              Apply to frame {index + 1}
+            </Button>
+            {selected.length > 1 && (
+              <Button
+                variant="outline"
+                disabled={!canApplyAll}
+                onClick={() => void append(changed.map((item) => item.frame))}
+              >
+                Apply to {selected.length} selected frames
+              </Button>
+            )}
+            {selected.length > 1 && blocked.length > 0 && (
+              <p className="text-xs text-destructive">
+                Does not fit frame
+                {blocked.length > 1 ? 's' : ''}{' '}
+                {blocked.map((item) => item.index + 1).join(', ')}.
+              </p>
+            )}
+          </div>
+        </>
+      )}
 
       <section aria-label="Applied edits" className="grid gap-2">
         <h3 className="text-xs font-medium text-muted-foreground">
@@ -272,6 +310,289 @@ export function EditInspector({
       <p role="status" className="min-h-5 text-xs text-muted-foreground">
         {message}
       </p>
+    </div>
+  );
+}
+
+const CANVAS_PRESETS = [16, 32, 48, 64, 128] as const;
+const MAX_CANVAS_SIDE = 8192;
+
+function CanvasSizePanel({
+  frame,
+  index,
+  size,
+  frames,
+  selected,
+  busy,
+  run,
+}: {
+  frame: Frame;
+  index: number;
+  size: { width: number; height: number };
+  frames: Frame[];
+  selected: { frame: Frame; index: number }[];
+  busy: boolean;
+  run: (label: string, work: () => Promise<void>) => Promise<void>;
+}) {
+  const commands = useFrameCommands();
+  const pixels = usePixelJobs();
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+
+  const largest = useMemo(() => {
+    let width = size.width;
+    let height = size.height;
+    for (const candidate of frames) {
+      const s = editedSize(candidate.sourceRect, candidate.edits);
+      if (s.width > width) width = s.width;
+      if (s.height > height) height = s.height;
+    }
+    return { width, height };
+  }, [frames, size.width, size.height]);
+
+  const [width, setWidth] = useState(
+    () => frame.placement?.canvasWidth ?? largest.width,
+  );
+  const [height, setHeight] = useState(
+    () => frame.placement?.canvasHeight ?? largest.height,
+  );
+  const [anchor, setAnchor] = useState<AlignAnchor>('bottom');
+  const [offsetX, setOffsetX] = useState(() => frame.placement?.offsetX ?? 0);
+  const [offsetY, setOffsetY] = useState(() => frame.placement?.offsetY ?? 0);
+
+  const validCanvas =
+    Number.isSafeInteger(width) &&
+    Number.isSafeInteger(height) &&
+    width >= 1 &&
+    height >= 1 &&
+    width <= MAX_CANVAS_SIDE &&
+    height <= MAX_CANVAS_SIDE;
+
+  const validOffset =
+    Number.isSafeInteger(offsetX) &&
+    Number.isSafeInteger(offsetY) &&
+    offsetX >= -MAX_CANVAS_SIDE &&
+    offsetX <= MAX_CANVAS_SIDE &&
+    offsetY >= -MAX_CANVAS_SIDE &&
+    offsetY <= MAX_CANVAS_SIDE;
+
+  const offsetDirty =
+    validOffset &&
+    (offsetX !== (frame.placement?.offsetX ?? 0) ||
+      offsetY !== (frame.placement?.offsetY ?? 0));
+
+  const applyCanvas = (targets: Frame[], label: string) =>
+    run(label, async () => {
+      if (!validCanvas || targets.length === 0) return;
+      controller.current?.abort();
+      const task = new AbortController();
+      controller.current = task;
+      const measured = await measureFrames(pixels, targets, task.signal);
+      if (task.signal.aborted) return;
+      const plan = planAlignment(
+        measured,
+        new Set(targets.map((target) => target.id)),
+        anchor,
+        { kind: 'custom', width, height },
+      );
+      const patches = targets.flatMap((target) => {
+        const placement = plan.placements.get(target.id);
+        return placement ? [{ id: target.id, placement }] : [];
+      });
+      if (patches.length > 0) {
+        await commands.update(patches, label);
+        const activePlacement = plan.placements.get(frame.id);
+        if (activePlacement) {
+          setOffsetX(activePlacement.offsetX);
+          setOffsetY(activePlacement.offsetY);
+        }
+      }
+    });
+
+  return (
+    <div className="grid gap-4">
+      <p className="text-xs leading-5 text-muted-foreground">
+        Pads frames onto a shared canvas without stretching pixels. Individual
+        frames can still be adjusted below or edited with other tools.
+      </p>
+
+      <div className="grid gap-2">
+        <span className="text-xs text-muted-foreground">Presets</span>
+        <div className="flex flex-wrap gap-1">
+          {CANVAS_PRESETS.map((preset) => (
+            <Button
+              key={preset}
+              size="sm"
+              variant={
+                width === preset && height === preset ? 'outline' : 'ghost'
+              }
+              disabled={busy}
+              onClick={() => {
+                setWidth(preset);
+                setHeight(preset);
+              }}
+            >
+              {preset}×{preset}
+            </Button>
+          ))}
+          <Button
+            size="sm"
+            variant={
+              width === largest.width && height === largest.height
+                ? 'outline'
+                : 'ghost'
+            }
+            disabled={busy}
+            onClick={() => {
+              setWidth(largest.width);
+              setHeight(largest.height);
+            }}
+          >
+            Match largest ({largest.width}×{largest.height})
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <NumberField
+          label="Canvas width"
+          value={width}
+          min={1}
+          max={MAX_CANVAS_SIDE}
+          invalid={!Number.isSafeInteger(width) || width < 1}
+          onChange={setWidth}
+        />
+        <NumberField
+          label="Canvas height"
+          value={height}
+          min={1}
+          max={MAX_CANVAS_SIDE}
+          invalid={!Number.isSafeInteger(height) || height < 1}
+          onChange={setHeight}
+        />
+      </div>
+
+      <div className="grid gap-1.5">
+        <span className="text-xs text-muted-foreground">Alignment</span>
+        <Choice
+          label="Canvas alignment"
+          value={anchor}
+          options={[
+            { value: 'bottom', label: 'Bottom center' },
+            { value: 'center', label: 'Center' },
+          ]}
+          onChange={setAnchor}
+        />
+      </div>
+
+      <div className="grid gap-2">
+        <Button
+          disabled={busy || !validCanvas || frames.length === 0}
+          onClick={() =>
+            void applyCanvas(
+              frames,
+              `Set canvas size ${width}×${height} on all ${frames.length} frames`,
+            )
+          }
+        >
+          Apply to all {frames.length} frames
+        </Button>
+        <Button
+          variant="outline"
+          disabled={busy || !validCanvas}
+          onClick={() =>
+            void applyCanvas(
+              [frame],
+              `Set canvas size ${width}×${height} on frame ${index + 1}`,
+            )
+          }
+        >
+          Apply to frame {index + 1}
+        </Button>
+        {selected.length > 1 && (
+          <Button
+            variant="outline"
+            disabled={busy || !validCanvas}
+            onClick={() =>
+              void applyCanvas(
+                selected.map((item) => item.frame),
+                `Set canvas size ${width}×${height} on ${selected.length} selected frames`,
+              )
+            }
+          >
+            Apply to {selected.length} selected frames
+          </Button>
+        )}
+        {frame.placement && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() =>
+              void run(`Reset canvas size on frame ${index + 1}`, () =>
+                commands.update(
+                  [{ id: frame.id, placement: null }],
+                  `Reset canvas size on frame ${index + 1}`,
+                ),
+              )
+            }
+          >
+            Reset frame {index + 1} canvas
+          </Button>
+        )}
+      </div>
+
+      <section
+        aria-label="Adjust active frame position"
+        className="grid gap-2 border-t pt-4"
+      >
+        <h3 className="text-xs font-medium text-muted-foreground">
+          Adjust Frame {index + 1} position
+        </h3>
+        <div className="grid grid-cols-2 gap-2">
+          <NumberField
+            label="Offset X"
+            value={offsetX}
+            min={-MAX_CANVAS_SIDE}
+            max={MAX_CANVAS_SIDE}
+            invalid={!Number.isSafeInteger(offsetX)}
+            onChange={setOffsetX}
+          />
+          <NumberField
+            label="Offset Y"
+            value={offsetY}
+            min={-MAX_CANVAS_SIDE}
+            max={MAX_CANVAS_SIDE}
+            invalid={!Number.isSafeInteger(offsetY)}
+            onChange={setOffsetY}
+          />
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy || !offsetDirty}
+          onClick={() =>
+            void run(`Adjust frame ${index + 1} offset`, () =>
+              commands.update(
+                [
+                  {
+                    id: frame.id,
+                    placement: offsetPlacement(
+                      frame.placement,
+                      size,
+                      offsetX,
+                      offsetY,
+                    ),
+                  },
+                ],
+                `Adjust frame ${index + 1} offset`,
+              ),
+            )
+          }
+        >
+          Update frame {index + 1} offset
+        </Button>
+      </section>
     </div>
   );
 }

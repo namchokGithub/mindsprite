@@ -22,6 +22,8 @@ export interface EditorState {
   frameKey: string | null;
   size: Size;
   kind: EditKind;
+  /** True when the Canvas size (normalize/pad) tool is active. */
+  canvasMode: boolean;
   edits: { [K in EditKind]: EditOf<K> };
   lockAspect: boolean;
   colorSource: ColorSource;
@@ -38,6 +40,7 @@ export type EditorAction =
   | { type: 'corner'; frameKey: string; color: RgbColor }
   | { type: 'pick'; color: RgbColor }
   | { type: 'choose'; kind: EditKind }
+  | { type: 'canvas-mode'; active: boolean }
   | { type: 'set'; edit: FrameEdit }
   | { type: 'resize-width'; width: number }
   | { type: 'resize-height'; height: number }
@@ -59,6 +62,7 @@ export function initialEditorState(): EditorState {
     frameKey: null,
     size,
     kind: 'crop',
+    canvasMode: false,
     edits: {
       crop: { type: 'crop', rect: fullRect(size) },
       erase: { type: 'erase', rect: fullRect(size) },
@@ -134,7 +138,9 @@ export function editorReducer(
         },
       };
     case 'choose':
-      return { ...state, kind: action.kind, picking: false };
+      return { ...state, kind: action.kind, canvasMode: false, picking: false };
+    case 'canvas-mode':
+      return { ...state, canvasMode: action.active, picking: false };
     case 'set':
       return { ...state, edits: { ...edits, [action.edit.type]: action.edit } };
     case 'resize-width': {

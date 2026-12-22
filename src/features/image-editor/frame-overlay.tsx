@@ -27,26 +27,40 @@ export function FrameOverlay({ frame }: { frame: Frame }) {
   const tool = useWorkspaceSession((state) => state.tool);
   const checkerboard = useWorkspaceSession((state) => state.checkerboard);
   const { state, size, ready, edit, issues, identity } = useDraft(frame);
-  const { comparing, picking } = state;
-  const cropping = state.kind === 'crop' && ready && !comparing;
+  const { comparing, picking, canvasMode } = state;
+  const cropping = !canvasMode && state.kind === 'crop' && ready && !comparing;
   const marking =
-    ['crop', 'erase', 'restore'].includes(state.kind) && ready && !comparing;
+    !canvasMode &&
+    ['crop', 'erase', 'restore'].includes(state.kind) &&
+    ready &&
+    !comparing;
   const layer = useRef<Konva.Layer>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
 
   const showDraft =
-    !comparing && !cropping && ready && !identity && issues.length === 0;
+    !canvasMode &&
+    !comparing &&
+    !cropping &&
+    ready &&
+    !identity &&
+    issues.length === 0;
+  const showPlacement = canvasMode && !comparing && frame.placement !== null;
   const target = useMemo(
     () => ({
       ...frame,
-      placement: null,
+      placement: showPlacement ? frame.placement : null,
       edits: comparing ? [] : showDraft ? [...frame.edits, edit] : frame.edits,
     }),
-    [frame, comparing, showDraft, edit],
+    [frame, showPlacement, comparing, showDraft, edit],
   );
   const shown = usePreview(target);
 
-  const { width, height } = size;
+  const width =
+    showPlacement && frame.placement ? frame.placement.canvasWidth : size.width;
+  const height =
+    showPlacement && frame.placement
+      ? frame.placement.canvasHeight
+      : size.height;
   useEffect(() => {
     session.getState().setFitTarget({ width, height });
     const stage = layer.current?.getStage();
@@ -152,6 +166,19 @@ export function FrameOverlay({ frame }: { frame: Frame }) {
           : { fill: cssToken('--canvas-background') })}
       />
       {shown?.id === frame.id && <FrameImage frame={shown} listening={false} />}
+      {showPlacement && (
+        <Rect
+          x={0}
+          y={0}
+          width={width}
+          height={height}
+          stroke={cssToken('--editor-selection')}
+          strokeWidth={1}
+          strokeScaleEnabled={false}
+          dash={[4, 4]}
+          listening={false}
+        />
+      )}
       {marking &&
         (edit.type === 'crop' ||
           edit.type === 'erase' ||
