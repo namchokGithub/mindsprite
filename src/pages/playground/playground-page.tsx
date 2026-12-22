@@ -526,7 +526,7 @@ function Playground({
           </Button>
           <div className="border-l pl-3">
             <h1 className="text-base font-semibold tracking-tight">
-              Animation Playground
+              Animation playground
             </h1>
             <p className="text-xs text-muted-foreground">
               {snapshot.project.name}
