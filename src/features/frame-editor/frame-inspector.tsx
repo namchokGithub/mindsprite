@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Eye, X } from 'lucide-react';
+import { toast } from 'sonner';
 import type { Frame } from '@/core/models/frame';
 import type { AlignAnchor } from '@/core/sprite/alignment';
 import {
@@ -123,13 +124,25 @@ function OffsetForm({
   const offsetX = parseWhole(x, -MAX_SIDE, MAX_SIDE);
   const offsetY = parseWhole(y, -MAX_SIDE, MAX_SIDE);
   const valid = offsetX !== null && offsetY !== null && size !== null;
+  const isDirty =
+    valid &&
+    (offsetX !== (frame.placement?.offsetX ?? 0) ||
+      offsetY !== (frame.placement?.offsetY ?? 0));
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!valid || disabled) return;
+    if (!isDirty || disabled) return;
     const placement = offsetPlacement(frame.placement, size, offsetX, offsetY);
     commands.update([{ id: frame.id, placement }], 'Set frame offset').then(
-      () => onMessage(`Offset set to ${offsetX}, ${offsetY}.`),
-      (error: unknown) => onMessage(`Offset failed: ${errorText(error)}`),
+      () => {
+        const text = `Offset set to ${offsetX}, ${offsetY}.`;
+        onMessage(text);
+        toast.success(text);
+      },
+      (error: unknown) => {
+        const text = `Offset failed: ${errorText(error)}`;
+        onMessage(text);
+        toast.error(text);
+      },
     );
   };
   return (
@@ -156,7 +169,7 @@ function OffsetForm({
         type="submit"
         variant="outline"
         size="sm"
-        disabled={!valid || disabled}
+        disabled={!isDirty || disabled}
       >
         Set offset
       </Button>
@@ -186,6 +199,10 @@ function PivotForm({
     Number(x) <= 100 &&
     Number(y) >= 0 &&
     Number(y) <= 100;
+  const pivotDirty =
+    valid &&
+    (Number(x) / 100 !== (frame.pivot?.x ?? 0.5) ||
+      Number(y) / 100 !== (frame.pivot?.y ?? 1));
   const save = (targets: Frame[]) =>
     commands
       .update(
@@ -196,8 +213,15 @@ function PivotForm({
         'Set pivot',
       )
       .then(
-        () => onMessage('Pivot saved.'),
-        (error: unknown) => onMessage(errorText(error)),
+        () => {
+          onMessage('Pivot saved.');
+          toast.success('Pivot saved.');
+        },
+        (error: unknown) => {
+          const text = errorText(error);
+          onMessage(text);
+          toast.error(text);
+        },
       );
   return (
     <div className="grid gap-2" role="group" aria-label="Frame pivot">
@@ -222,7 +246,7 @@ function PivotForm({
       <Button
         size="sm"
         variant="outline"
-        disabled={disabled || !valid}
+        disabled={disabled || !pivotDirty}
         onClick={() => void save([frame])}
       >
         Set pivot
@@ -531,8 +555,16 @@ export function Inspector() {
         'Clear placement',
       )
       .then(
-        () => setMessage(`Cleared placement of ${plural(placed.length)}.`),
-        (error: unknown) => setMessage(`Clear failed: ${errorText(error)}`),
+        () => {
+          const text = `Cleared placement of ${plural(placed.length)}.`;
+          setMessage(text);
+          toast.success(text);
+        },
+        (error: unknown) => {
+          const text = `Clear failed: ${errorText(error)}`;
+          setMessage(text);
+          toast.error(text);
+        },
       );
   const locked = pending || draft !== null;
   return (

@@ -8,6 +8,7 @@ import {
   Play,
   RefreshCw,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { createPlaybackSampler } from '@/core/animation/playback';
 import type { ProjectSnapshot } from '@/core/archive/project-archive';
 import { exportBasename } from '@/core/export/naming';
@@ -545,10 +546,16 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
       />
     </label>
   );
+  const savedDefaults = usePreferencesStore((state) => state.exportDefaults);
+  const defaultsUnchanged =
+    JSON.stringify(settings) === JSON.stringify(savedDefaults);
   const generate = async () => {
     if (validation) return;
     const artifact = await task.run((options) => exportFrames(params, options));
-    if (artifact) setResult({ params, ...artifact, id: crypto.randomUUID() });
+    if (artifact) {
+      setResult({ params, ...artifact, id: crypto.randomUUID() });
+      toast.success(`Export ready: ${artifact.filename}`);
+    }
   };
   const backup = async () => {
     await task.run(async (options) => {
@@ -556,7 +563,9 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
         await import('@/infrastructure/archive/project-archive');
       const blob = await createProjectArchive(snapshot, options);
       options.signal.throwIfAborted();
-      downloadBlob(blob, `${exportBasename(snapshot.project.name)}.mindsprite`);
+      const filename = `${exportBasename(snapshot.project.name)}.mindsprite`;
+      downloadBlob(blob, filename);
+      toast.success(`Backup saved: ${filename}`);
     });
   };
   return (
@@ -586,14 +595,14 @@ function ExportContent({ snapshot }: { snapshot: ProjectSnapshot }) {
           <Button
             variant="outline"
             size="sm"
-            disabled={!!validation}
+            disabled={!!validation || defaultsUnchanged}
             onClick={() => {
               usePreferencesStore.getState().setExportDefaults(settings);
-              setDefaultsMessage(
-                usePreferencesStore.getState().saved
-                  ? 'Export defaults saved for new sessions.'
-                  : 'Defaults apply for this session. Browser preference storage is unavailable.',
-              );
+              const text = usePreferencesStore.getState().saved
+                ? 'Export defaults saved for new sessions.'
+                : 'Defaults apply for this session. Browser preference storage is unavailable.';
+              setDefaultsMessage(text);
+              toast.success(text);
             }}
           >
             Save as defaults

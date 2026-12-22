@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Upload } from 'lucide-react';
+import { toast } from 'sonner';
 import type { ProjectSnapshot } from '@/core/archive/project-archive';
 import { storageDatabase } from '@/features/storage/storage';
 import { Button } from '@/shared/components/ui/button';
@@ -30,6 +31,7 @@ export function RestoreProject() {
     });
     if (result) {
       setCandidate(null);
+      toast.success(`Restored "${result.name}".`);
       navigate(`/projects/${result.id}`);
     }
   };

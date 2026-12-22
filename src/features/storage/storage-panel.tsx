@@ -1,5 +1,6 @@
 import { ProjectStorage } from './project-storage';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,10 +27,12 @@ export function StoragePanel() {
     try {
       await projectRepository.clearAllProjectData();
       setMessage('All local project data was cleared.');
+      toast.success('All local project data was cleared.');
     } catch {
-      setMessage(
-        'Could not clear project data. The transaction was cancelled; retry after checking browser storage.',
-      );
+      const text =
+        'Could not clear project data. The transaction was cancelled; retry after checking browser storage.';
+      setMessage(text);
+      toast.error(text);
     } finally {
       setBusy(false);
     }
@@ -38,13 +41,15 @@ export function StoragePanel() {
   const requestPersistence = async () => {
     setBusy(true);
     const result = await requestStoragePersistence();
-    setMessage(
+    const text =
       result === true
         ? 'Persistent storage is enabled.'
         : result === false
           ? 'Your browser did not grant persistent storage. It may remove local data when space is needed.'
-          : 'Persistent storage requests are unavailable in this browser.',
-    );
+          : 'Persistent storage requests are unavailable in this browser.';
+    setMessage(text);
+    if (result === true) toast.success(text);
+    else toast.error(text);
     refresh();
     setBusy(false);
   };

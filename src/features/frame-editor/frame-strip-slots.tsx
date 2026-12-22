@@ -25,6 +25,7 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CopyPlus, ListChecks, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import type { Frame } from '@/core/models/frame';
 import { useHorizontalWindow } from '@/features/workspace/use-horizontal-window';
 import { moveId, orderWithCopies } from '@/core/sprite/frame-order';
@@ -92,7 +93,9 @@ function useFrameActions() {
         (selection.activeId && copies.get(selection.activeId)) || firstCopy,
       anchorId: firstCopy,
     });
-    setNotice(`Duplicated ${plural(copies.size)}.`);
+    const text = `Duplicated ${plural(copies.size)}.`;
+    setNotice(text);
+    toast.success(text);
   };
 
   const remove = async () => {
@@ -102,7 +105,9 @@ function useFrameActions() {
       selectedFrames.map((frame) => frame.id),
       label,
     );
-    setNotice(`Deleted ${plural(selectedFrames.length)}.`);
+    const text = `Deleted ${plural(selectedFrames.length)}.`;
+    setNotice(text);
+    toast.success(text);
   };
 
   const selectAll = () => {

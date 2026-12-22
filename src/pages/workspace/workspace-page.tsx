@@ -4,6 +4,7 @@ import {
 } from '@/features/preferences/preferences-store';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import {
   ArrowLeft,
@@ -185,14 +186,17 @@ function Workspace({ data }: { data: WorkspaceData }) {
       if (!signal.aborted) {
         downloadPng(png, source.name);
         setMessage('PNG download started.');
+        toast.success('PNG download started.');
       }
     } catch (error) {
-      if (active.current)
-        setMessage(
+      if (active.current) {
+        const text =
           error instanceof Error
             ? error.message
-            : 'PNG export failed. Try again.',
-        );
+            : 'PNG export failed. Try again.';
+        setMessage(text);
+        toast.error(text);
+      }
     } finally {
       if (active.current) setExporting(false);
     }
