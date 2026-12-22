@@ -93,11 +93,13 @@ export function NumberInput({
         {...props}
       />
       {!hideStepper && (
-        <div className="flex shrink-0 border-l border-border/70">
+        <div
+          aria-hidden="true"
+          className="flex shrink-0 border-l border-border/70"
+        >
           <button
             type="button"
             tabIndex={-1}
-            aria-label="Decrease value"
             disabled={disabled || readOnly || atMin}
             onClick={() => adjust(-1)}
             className="flex w-6 items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
@@ -107,7 +109,6 @@ export function NumberInput({
           <button
             type="button"
             tabIndex={-1}
-            aria-label="Increase value"
             disabled={disabled || readOnly || atMax}
             onClick={() => adjust(1)}
             className="flex w-6 items-center justify-center border-l border-border/70 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35"

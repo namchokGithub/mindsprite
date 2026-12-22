@@ -987,6 +987,7 @@ function Playground({
                 </span>
                 <input
                   type="file"
+                  aria-label="Background image"
                   accept="image/png,image/jpeg,image/webp"
                   className="sr-only"
                   onChange={(e) => {

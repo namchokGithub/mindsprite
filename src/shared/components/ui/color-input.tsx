@@ -25,9 +25,7 @@ export function ColorInput({
         style={{ backgroundColor: value }}
         aria-hidden="true"
       />
-      <span className="font-mono text-xs text-foreground uppercase">
-        {value}
-      </span>
+      <span className="font-mono text-xs text-foreground">{value}</span>
       <input
         type="color"
         value={value}

@@ -120,7 +120,7 @@ test('beta editing batches guide slices, trims, erases and restores pixels, and 
     .fill('75');
   await page.getByRole('button', { name: 'Set pivot', exact: true }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'Pivot saved.' }),
+    page.getByRole('status').filter({ hasText: 'Pivot saved.' }).first(),
   ).toBeVisible();
   // Duplicating a frame must retain its normalized pivot in both the active
   // frame form and the selected-frames form.
